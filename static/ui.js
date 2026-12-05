@@ -195,13 +195,67 @@
       </div>
       <div class="flag-headline">${escapeHtml(card.headline || "")}</div>
       ${card.quote ? `<div class="flag-quote">"${escapeHtml(card.quote)}"</div>` : ""}
+      ${card.calendar ? calendarActionHtml(card) : ""}
     `;
+
+    const calBtn = el.querySelector(".cal-btn[data-action='add']");
+    if (calBtn) calBtn.addEventListener("click", () => addToCalendar(card));
 
     el.querySelector(".thumb-btn").addEventListener("click", () => {
       state.silenced[card.key] = true;
       renderCards();
     });
     return el;
+  }
+
+  function formatSlot(slot) {
+    const [y, m, d] = slot.date.split("-").map(Number);
+    const day = new Date(y, m - 1, d).toLocaleDateString("en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    });
+    return slot.time ? `${day} · ${slot.time}` : `${day} · no time yet`;
+  }
+
+  function calendarActionHtml(card) {
+    const when = `<span class="cal-when">${icon("calendar")}${escapeHtml(formatSlot(card.calendar))}</span>`;
+    let action;
+    if (card.calendarLink) {
+      action = `<a class="cal-btn added" href="${escapeHtml(card.calendarLink)}" target="_blank" rel="noopener">${icon("calendar-check")}Added to calendar</a>`;
+    } else {
+      const busy = card.calendarBusy ? " disabled" : "";
+      const label = card.calendarBusy ? "Adding…" : "Add to calendar";
+      action = `<button type="button" class="cal-btn" data-action="add"${busy}>${icon("calendar-plus")}${label}</button>`;
+    }
+    const err = card.calendarError ? `<div class="cal-error">${escapeHtml(card.calendarError)}</div>` : "";
+    return `<div class="flag-actions">${action}${when}</div>${err}`;
+  }
+
+  async function addToCalendar(card) {
+    const G = window.PssstGoogle;
+    const slot = Object.assign({}, card.calendar, {
+      description: card.quote ? `Agreed in the meeting: "${card.quote}"\n\nAdded by PSSST.` : "Added by PSSST.",
+    });
+    // Signed out: hand off to a pre-filled Google Calendar page.
+    if (!G || !G.isSignedIn() || typeof G.addCalendarEvent !== "function") {
+      if (G && typeof G.calendarTemplateUrl === "function") {
+        window.open(G.calendarTemplateUrl(slot), "_blank", "noopener");
+      }
+      return;
+    }
+    card.calendarBusy = true;
+    card.calendarError = "";
+    renderCards();
+    try {
+      const ev = await G.addCalendarEvent(slot);
+      card.calendarLink = ev.htmlLink || "https://calendar.google.com/";
+    } catch (err) {
+      card.calendarError = err.message;
+    } finally {
+      card.calendarBusy = false;
+      renderCards();
+    }
   }
 
   function fillList(container, items, emptyIcon, emptyText) {
@@ -291,7 +345,15 @@
 
   function runToolCall(toolCall) {
     const decision = rules.decide(toolCall, state);
-    return handleDecision(decision, toolCall);
+    // A time set for the next meeting also becomes a promise with "Add to calendar".
+    const meetingCall = rules.meetingPromiseFromTime && rules.meetingPromiseFromTime(toolCall);
+    const meetingDecision = meetingCall ? handleDecision(rules.decide(meetingCall, state), meetingCall) : null;
+    const main = handleDecision(decision, toolCall);
+    // A silent time check that logged a meeting promise should say so in the tool log.
+    if (meetingDecision && meetingDecision.level !== "none" && (!main || main.level === "none")) {
+      return meetingDecision;
+    }
+    return main;
   }
 
   async function loadSampleMeeting() {
@@ -583,6 +645,19 @@
             due: "2026-12-08",
             importance: "high",
             quote: "I'll send the pricing to Wei Ling by Tuesday.",
+          },
+        });
+      } else if (kind === "next-meeting") {
+        runToolCall({
+          name: "log_promise",
+          args: {
+            owner: "we",
+            action: "Hold the next pricing meeting",
+            kind: "meeting",
+            title: "Harbour pricing follow-up",
+            start: "2026-12-12",
+            importance: "high",
+            quote: "Oh, we can fix the next meeting on the 12th.",
           },
         });
       } else if (kind === "them-wrong") {

@@ -3,6 +3,8 @@
 
   const SCOPES = [
     "https://www.googleapis.com/auth/calendar.readonly",
+    // calendar.events lets "Add to calendar" on a meeting promise create the event for you.
+    "https://www.googleapis.com/auth/calendar.events",
     // drive.readonly lets PSSST open files attached to your meeting invites without the picker
     // (ADR 0002). drive.file alone only covers files you pick by hand.
     "https://www.googleapis.com/auth/drive.readonly",
@@ -803,7 +805,65 @@
     if (match && window.PssstUI) window.PssstUI.setActiveMeetingById(match.id);
   });
 
+  // ---- Write: "Add to calendar" on a meeting promise ----
+  // Local date/time arithmetic done in UTC so the browser's own timezone never shifts the slot.
+  function shiftLocal(date, time, minutes) {
+    const [y, mo, d] = date.split("-").map(Number);
+    const [h, mi] = (time || "00:00").split(":").map(Number);
+    const t = new Date(Date.UTC(y, mo - 1, d, h, mi + minutes));
+    const pad = (n) => String(n).padStart(2, "0");
+    return {
+      date: `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`,
+      time: `${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}`,
+    };
+  }
+
+  // Pre-filled Google Calendar page; used when signed out or when the write is refused.
+  function calendarTemplateUrl({ title, date, time, duration_min, description }) {
+    const compact = (s) => s.replace(/[-:]/g, "");
+    let dates;
+    if (time) {
+      const end = shiftLocal(date, time, duration_min || 30);
+      dates = `${compact(date)}T${compact(time)}00/${compact(end.date)}T${compact(end.time)}00`;
+    } else {
+      dates = `${compact(date)}/${compact(shiftLocal(date, "00:00", 24 * 60).date)}`;
+    }
+    const params = new URLSearchParams({ action: "TEMPLATE", text: title || "Meeting", dates, ctz: TZ });
+    if (description) params.set("details", description);
+    return `https://calendar.google.com/calendar/render?${params.toString()}`;
+  }
+
+  // Creates the event on the signed-in user's primary calendar. No attendees, so nobody is emailed.
+  async function addCalendarEvent({ title, date, time, duration_min, description }) {
+    if (!accessToken) throw new Error("Sign in with Google first.");
+    const body = { summary: title || "Meeting", description: description || "" };
+    if (time) {
+      const end = shiftLocal(date, time, duration_min || 30);
+      body.start = { dateTime: `${date}T${time}:00`, timeZone: TZ };
+      body.end = { dateTime: `${end.date}T${end.time}:00`, timeZone: TZ };
+    } else {
+      body.start = { date };
+      body.end = { date: shiftLocal(date, "00:00", 24 * 60).date };
+      body.transparency = "transparent"; // a date with no time yet should not block the day
+    }
+    const res = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        throw new Error("PSSST can't add events yet. Sign out and back in, and allow calendar access.");
+      }
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error((errBody.error && errBody.error.message) || `Calendar API HTTP ${res.status}`);
+    }
+    return res.json();
+  }
+
   window.PssstGoogle = {
+    addCalendarEvent,
+    calendarTemplateUrl,
     getAccessToken: () => accessToken,
     getConfig: () => publicConfig,
     isSignedIn: () => Boolean(accessToken),

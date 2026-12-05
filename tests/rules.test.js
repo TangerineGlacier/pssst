@@ -573,3 +573,109 @@ test("B4+: concise natural clash whisper and smart reschedule self-correction", 
   assert.equal(fixed.card.key, clash.card.key);
   assert.equal(fixed.card.headline, "Moved to Saturday at 9am");
 });
+
+// --- Meeting promises get a calendar slot (Add to calendar) ---
+test("meeting promise with a date -> Note card with calendar slot", () => {
+  const state = createInitialState();
+  const r = decide(
+    {
+      name: "log_promise",
+      args: {
+        owner: "we",
+        action: "Hold the next pricing meeting",
+        kind: "meeting",
+        title: "Harbour pricing follow-up",
+        start: "2026-12-12",
+        importance: "high",
+        quote: "Oh, we can fix the next meeting on the 12th.",
+      },
+    },
+    state
+  );
+  assert.equal(r.level, "note");
+  assert.deepEqual(r.card.calendar, {
+    title: "Harbour pricing follow-up",
+    date: "2026-12-12",
+    time: "",
+    duration_min: 30,
+  });
+  assert.equal(state.promises[0].kind, "meeting");
+});
+
+test("meeting promise with a time keeps the time; no kind falls back to meeting words", () => {
+  const r = decide(
+    {
+      name: "log_promise",
+      args: {
+        owner: "you",
+        action: "Set up a catch-up call with Wei Ling",
+        due: "2026-12-10T15:00",
+        importance: "high",
+        quote: "Let's catch up Thursday at 3.",
+      },
+    },
+    createInitialState()
+  );
+  assert.equal(r.card.calendar.date, "2026-12-10");
+  assert.equal(r.card.calendar.time, "15:00");
+});
+
+test("task promise or meeting with no date -> no calendar slot", () => {
+  const task = decide(
+    {
+      name: "log_promise",
+      args: { owner: "you", action: "Send revised pricing", due: "2026-12-08", importance: "high", quote: "I'll send it." },
+    },
+    createInitialState()
+  );
+  assert.equal(task.card.calendar, null);
+
+  const undated = decide(
+    {
+      name: "log_promise",
+      args: { owner: "we", action: "Book a follow-up meeting", kind: "meeting", importance: "high", quote: "We'll find a time." },
+    },
+    createInitialState()
+  );
+  assert.equal(undated.card.calendar, null);
+
+  const explicitTask = decide(
+    {
+      name: "log_promise",
+      args: { owner: "you", action: "Call the bank about the invoice", kind: "task", start: "2026-12-09", importance: "high", quote: "I'll call the bank." },
+    },
+    createInitialState()
+  );
+  assert.equal(explicitTask.card.calendar, null);
+});
+
+test("check_time for the next meeting (even a proposal) -> one meeting promise", () => {
+  const { meetingPromiseFromTime } = require("../static/rules.js");
+  const state = createInitialState();
+  // Exactly what Gemini sent for "I think we'll have the meeting on the 12th of January if that's okay".
+  const calls = [
+    { name: "check_time", args: { agreed: false, quote: "on the 12th of January if that's okay", start: "2027-01-12", importance: "high", meeting: true, title: "Next meeting" } },
+    { name: "check_time", args: { importance: "high", agreed: false, quote: "we should have the meeting on the 12th of January", start: "2027-01-12" } },
+  ];
+  const results = calls.map((c) => {
+    const derived = meetingPromiseFromTime(c);
+    assert.ok(derived, "check_time about a meeting should derive a promise");
+    return decide(derived, state);
+  });
+  assert.equal(results[0].level, "note");
+  assert.equal(results[0].card.calendar.date, "2027-01-12");
+  assert.equal(results[1].level, "none", "same date again is deduped");
+  assert.equal(state.promises.length, 1);
+});
+
+test("check_time that is not a meeting -> no derived promise", () => {
+  const { meetingPromiseFromTime } = require("../static/rules.js");
+  assert.equal(
+    meetingPromiseFromTime({ name: "check_time", args: { start: "2027-01-12", agreed: true, quote: "the report is due on the 12th", meeting: false } }),
+    null
+  );
+  assert.equal(
+    meetingPromiseFromTime({ name: "check_time", args: { start: "2027-01-12", agreed: true, quote: "on the 12th" } }),
+    null
+  );
+});

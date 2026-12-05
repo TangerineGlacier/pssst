@@ -69,6 +69,12 @@
             description: "Importance under the meeting brief.",
           },
           quote: { type: "STRING", description: "Exact spoken words about the time." },
+          meeting: {
+            type: "BOOLEAN",
+            description:
+              "True when this time is for a meeting, call or appointment being set up (e.g. 'we'll have the next meeting on the 12th'). False for deadlines.",
+          },
+          title: { type: "STRING", description: "When meeting is true: a short calendar title, e.g. 'Harbour pricing follow-up'." },
         },
         required: ["start", "agreed", "importance", "quote"],
       },
@@ -84,6 +90,18 @@
           owner: { type: "STRING", description: "'you' or the person's name." },
           action: { type: "STRING", description: "Specific action committed to." },
           due: { type: "STRING", description: "Due date in YYYY-MM-DD if stated, else ''." },
+          kind: {
+            type: "STRING",
+            enum: ["task", "meeting"],
+            description: "'meeting' when the commitment is to hold a meeting, call or appointment; otherwise 'task'.",
+          },
+          start: {
+            type: "STRING",
+            description:
+              "For kind 'meeting': when it happens, 'YYYY-MM-DDTHH:MM' if a time was said, else 'YYYY-MM-DD'. Otherwise ''.",
+          },
+          title: { type: "STRING", description: "For kind 'meeting': a short calendar title, e.g. 'Harbour pricing follow-up'." },
+          duration_min: { type: "NUMBER", description: "For kind 'meeting': length in minutes if stated." },
           importance: {
             type: "STRING",
             enum: ["high", "medium", "low"],
@@ -140,6 +158,7 @@
       "`check_number` when someone states a number as fact about one of those metrics. Quantities only, never dates. The `quote` must contain the exact number as it was spoken.",
       "`check_time` ONLY when a specific day or clock time is proposed or agreed (never for vague questions like \"can we meet again\" with no time). `agreed` is true only after the other person says yes. A proposal or a question (\"Can we meet Tuesday 2pm?\", \"Thursday 3:30?\") is `agreed: false`. Resolve a day name (\"Monday\") to its next date after today, never a past one.",
       "`log_promise` ONLY when a named person explicitly commits to a concrete deliverable after the call (\"I'll send…\", \"we'll update…\", \"Wei Ling will…\"). Not a promise: greetings, agenda remarks (\"before we talk renewal\"), \"let me check\", \"maybe we can\", \"we could\", \"someone should\".",
+      "When people set up a next meeting, call or appointment (\"we'll have the meeting on the 12th\", \"let's catch up Thursday 3pm\"), call `check_time` with `meeting: true` and a short `title`, even if it is only proposed. A date with no clock time is fine: use 'YYYY-MM-DD'. Resolve it to the next future date. Do not also call `log_promise` for it.",
       "Do not call a tool for greetings, questions, what-ifs, targets, numbers quoted from someone else, or a number the speaker corrects in the same breath (for example '4, sorry, 6.2'). Wait for the sentence to end.",
       getActiveBrief(),
       "Give every tool call an `importance`: high, medium or low.",

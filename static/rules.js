@@ -60,6 +60,12 @@
   const NON_PROMISE_RE =
     /\b(let me check|maybe we can|maybe i can|we could|could we|someone should|somebody should)\b/i;
 
+  // A promise about a meeting/appointment gets an "Add to calendar" button.
+  const MEETING_WORD_RE =
+    /\b(meeting|meet|call|sync|catch[- ]?up|appointment|session|demo|check[- ]?in|1:1|one[- ]on[- ]one|stand[- ]?up|workshop|interview|follow[- ]?up)\b/i;
+
+  const ISO_SLOT_RE = /^(\d{4}-\d{2}-\d{2})(?:[T\s](\d{2}):(\d{2}))?/;
+
   const NUMBER_WORD_RE =
     /(?:\d|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)\b)/i;
 
@@ -685,6 +691,24 @@
     return { level: level, say: say, card: card };
   }
 
+  // Returns { title, date: "YYYY-MM-DD", time: "HH:MM" | "", duration_min } for a meeting promise
+  // with a resolvable date, else null. An explicit kind wins; without one, fall back to meeting words.
+  function meetingSlot(args, action, quote) {
+    const kind = norm(args.kind);
+    if (kind && kind !== "meeting") return null;
+    if (!kind && !MEETING_WORD_RE.test(action + " " + quote)) return null;
+    const raw = String(args.start || args.due || args.by_when || "").trim();
+    const m = raw.match(ISO_SLOT_RE);
+    if (!m) return null;
+    const dur = Number(args.duration_min);
+    return {
+      title: String(args.title || action).trim(),
+      date: m[1],
+      time: m[2] ? m[2] + ":" + m[3] : "",
+      duration_min: dur > 0 && dur <= 480 ? Math.round(dur) : 30,
+    };
+  }
+
   function decidePromise(args, state) {
     if (args.committed === false) {
       return { level: "none", say: null, card: null };
@@ -703,7 +727,11 @@
     }
 
     const due = String(args.due || args.by_when || "").trim();
-    const key = "promise::" + norm(owner) + "::" + norm(action);
+    const slot = meetingSlot(args, action, quote);
+    // Meetings dedupe by slot: Gemini often repeats "the 12th" in different words.
+    const key = slot
+      ? "promise::meeting::" + slot.date + (slot.time ? "T" + slot.time : "")
+      : "promise::" + norm(owner) + "::" + norm(action);
     if (hasKey(state.flagged, key)) {
       return { level: "none", say: null, card: null };
     }
@@ -717,14 +745,17 @@
       due: due || "TBD",
       by_when: due || "TBD",
       quote: args.quote || "",
+      kind: slot ? "meeting" : "task",
+      calendar: slot,
     };
 
     if (Array.isArray(state.promises)) {
       state.promises.push(promiseRecord);
     }
 
-    const ownerDisplay = norm(owner) === "you" ? "You" : owner;
-    const headline = ownerDisplay + ": " + action + (due ? " (by " + due + ")" : "");
+    const ownerDisplay = norm(owner) === "you" ? "You" : owner.charAt(0).toUpperCase() + owner.slice(1);
+    const when = slot ? " (on " + slot.date + (slot.time ? " " + slot.time : "") + ")" : due ? " (by " + due + ")" : "";
+    const headline = ownerDisplay + ": " + action + when;
 
     return {
       level: "note",
@@ -738,6 +769,34 @@
         source: "Promise logged",
         quote: args.quote || "",
         promise: promiseRecord,
+        calendar: slot,
+      },
+    };
+  }
+
+  // Gemini reliably calls check_time when a date for the next meeting comes up, but rarely also
+  // calls log_promise. Turn that check_time into a meeting promise so it lands in Promises.
+  function meetingPromiseFromTime(toolCall) {
+    if (!toolCall || typeof toolCall !== "object") return null;
+    if ((toolCall.name || toolCall.tool) !== "check_time") return null;
+    const args = toolCall.args || toolCall.arguments || {};
+    const quote = String(args.quote || "");
+    const title = String(args.title || "").trim();
+    const isMeeting =
+      args.meeting === true || (args.meeting !== false && MEETING_WORD_RE.test(quote + " " + title));
+    if (!isMeeting || !ISO_SLOT_RE.test(String(args.start || ""))) return null;
+    return {
+      name: "log_promise",
+      speaker: toolCall.speaker,
+      args: {
+        owner: "we",
+        action: title || "Next meeting",
+        kind: "meeting",
+        title: title || "Follow-up meeting",
+        start: args.start,
+        duration_min: args.duration_minutes,
+        importance: args.importance || "high",
+        quote: quote,
       },
     };
   }
@@ -769,6 +828,7 @@
 
   return {
     decide: decide,
+    meetingPromiseFromTime: meetingPromiseFromTime,
     createInitialState: createInitialState,
     MODE_CONFIG: MODE_CONFIG,
     normalizeMode: normalizeMode,
