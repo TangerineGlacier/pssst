@@ -410,6 +410,8 @@
       border-color: transparent; border-radius: 6px; box-shadow: none; font-size: 12.5px;
     }
     .mode-btn small { font-size: 10.5px; font-weight: 400; opacity: 0.85; }
+    .mode-label { display: inline-flex; align-items: center; gap: 5px; }
+    .mode-label .icon { width: 13px; height: 13px; }
     .mode-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); color: var(--foreground); }
     .mode-btn[aria-pressed="true"], .mode-btn[aria-pressed="true"]:hover:not(:disabled) {
       background: var(--background); color: var(--foreground);
@@ -528,9 +530,76 @@
       .session, .tab-panels, .topbar { padding-left: 10px; padding-right: 10px; }
     }
     #promisesList > .empty .icon { width: 16px; height: 16px; margin-top: 1px; }
+
+    /* ===== Sign-in gate: shown before the app until Google sign-in succeeds ===== */
+    .gate {
+      position: fixed; inset: 0; z-index: 50;
+      display: grid; place-items: center;
+      padding: 24px 20px;
+      background: var(--background);
+      overflow-y: auto;
+    }
+    .gate[hidden] { display: none; }
+    body.gated .app { visibility: hidden; }
+    .gate-card { width: 100%; max-width: 320px; display: grid; gap: 20px; text-align: center; }
+    .gate-mark {
+      width: 44px; height: 44px; margin: 0 auto; border-radius: 12px;
+      background: var(--primary); color: var(--primary-foreground);
+      display: grid; place-items: center;
+    }
+    .gate-mark .icon { width: 24px; height: 24px; }
+    .gate-title { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+    .gate-sub { margin: 6px 0 0; font-size: 13px; color: var(--muted-foreground); }
+    .gate-perms {
+      margin: 0; padding: 0; list-style: none; text-align: left;
+      display: grid; gap: 10px;
+      border: 1px solid var(--border); border-radius: var(--radius); padding: 12px;
+      font-size: 12.5px; color: var(--muted-foreground);
+    }
+    .gate-perms li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; }
+    .gate-perms .icon { width: 15px; height: 15px; margin-top: 1px; color: var(--foreground); }
+    .gate-perms strong { display: block; color: var(--foreground); font-weight: 500; }
+    #gateSignInBtn {
+      width: 100%; height: 40px; font-size: 14px; gap: 10px;
+      background: #ffffff; color: #1f1f1f; border-color: #dadce0;
+    }
+    #gateSignInBtn:hover:not(:disabled) { background: #f8f9fa; }
+    #gateSignInBtn svg { width: 18px; height: 18px; }
+    .gate-status { min-height: 18px; margin: -8px 0 0; font-size: 12px; color: var(--muted-foreground); }
+    .gate-status.is-error { color: var(--destructive-fg); }
+    .gate-skip {
+      justify-self: center; height: auto; padding: 4px 6px;
+      background: transparent; border-color: transparent; box-shadow: none;
+      color: var(--muted-foreground); font-size: 12px; font-weight: 400;
+      text-decoration: underline; text-underline-offset: 3px;
+    }
+    .gate-skip:hover:not(:disabled) { background: transparent; color: var(--foreground); }
   </style>
 </head>
-<body>
+<body class="gated">
+  <div id="signinGate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+    <div class="gate-card">
+      <div>
+        <div class="gate-mark" aria-hidden="true"><i data-lucide="audio-lines"></i></div>
+      </div>
+      <div>
+        <h2 id="gateTitle" class="gate-title">Sign in to PSSST</h2>
+        <p class="gate-sub">Connect Google so PSSST can find your meeting and read the files attached to it.</p>
+      </div>
+      <ul class="gate-perms">
+        <li><i data-lucide="calendar"></i><span><strong>Read your calendar</strong>Finds the meeting you're in and checks agreed times for clashes.</span></li>
+        <li><i data-lucide="paperclip"></i><span><strong>Read files attached to your meetings</strong>Decks and docs on the invite become your knowledge base.</span></li>
+        <li><i data-lucide="shield-check"></i><span><strong>Nothing is stored</strong>Your sign-in stays in this panel. PSSST never writes to Google.</span></li>
+      </ul>
+      <button id="gateSignInBtn" type="button" disabled>
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        <span>Sign in with Google</span>
+      </button>
+      <p id="gateStatus" class="gate-status" role="status" aria-live="polite">Loading Google sign-in…</p>
+      <button id="gateSkipBtn" type="button" class="gate-skip">Try the sample meeting instead</button>
+    </div>
+  </div>
+
   <div class="app">
     <header class="topbar">
       <div class="brand">
@@ -626,9 +695,9 @@
         <div>
           <h3>Meeting mode</h3>
           <div class="mode-row" role="group" aria-label="Meeting mode">
-            <button type="button" class="mode-btn" data-mode="relaxed" aria-pressed="false" title="10% tolerance, starts muted"><span>Relaxed</span><small>10%</small></button>
-            <button type="button" class="mode-btn" data-mode="standard" aria-pressed="true" title="5% / 0.5 pts tolerance"><span>Standard</span><small>5% / 0.5 pts</small></button>
-            <button type="button" class="mode-btn" data-mode="high_stakes" aria-pressed="false" title="2% / 0.2 pts tolerance"><span>High stakes</span><small>2% / 0.2 pts</small></button>
+            <button type="button" class="mode-btn" data-mode="relaxed" aria-pressed="false" title="10% tolerance, starts muted"><span class="mode-label"><i data-lucide="coffee"></i>Relaxed</span><small>10%</small></button>
+            <button type="button" class="mode-btn" data-mode="standard" aria-pressed="true" title="5% / 0.5 pts tolerance"><span class="mode-label"><i data-lucide="briefcase"></i>Standard</span><small>5% / 0.5 pts</small></button>
+            <button type="button" class="mode-btn" data-mode="high_stakes" aria-pressed="false" title="2% / 0.2 pts tolerance"><span class="mode-label"><i data-lucide="shield-alert"></i>High stakes</span><small>2% / 0.2 pts</small></button>
           </div>
           <div id="modeBrief" class="brief-note"></div>
         </div>

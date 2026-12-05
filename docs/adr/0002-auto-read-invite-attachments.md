@@ -30,3 +30,6 @@ the moment the meeting is open.
   sign-in will fail with "access denied".
 - The extension asks for `https://meet.google.com/*` so it can read the Meet tab's
   URL. That URL is the only thing it reads.
+- The panel now opens on a "Sign in with Google" screen, because the knowledge base
+  depends on it. A small "Try the sample meeting instead" link keeps the signed-out demo
+  reachable for people who are not test users, as 0001 requires.

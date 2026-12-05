@@ -25,6 +25,11 @@
   const signOutBtn = document.getElementById("googleSignOutBtn");
   const pickFromDriveBtn = document.getElementById("pickFromDriveBtn");
   const uploadStatusEl = document.getElementById("uploadStatus");
+  const gateEl = document.getElementById("signinGate");
+  const gateSignInBtn = document.getElementById("gateSignInBtn");
+  const gateStatusEl = document.getElementById("gateStatus");
+  const gateSkipBtn = document.getElementById("gateSkipBtn");
+  const CONSENT_KEY = "pssst-google-consented";
 
   let publicConfig = {
     google_client_id: "",
@@ -61,6 +66,46 @@
 
   function setAuthStatus(text) {
     if (authStatusEl) authStatusEl.textContent = text;
+  }
+
+  // ---- Sign-in gate: the panel opens on "Sign in with Google" until a token arrives ----
+  function setGateStatus(text, isError) {
+    if (!gateStatusEl) return;
+    gateStatusEl.textContent = text || "";
+    gateStatusEl.classList.toggle("is-error", Boolean(isError));
+  }
+
+  function showGate(show) {
+    if (!gateEl) return;
+    gateEl.hidden = !show;
+    document.body.classList.toggle("gated", show);
+    if (show && gateSignInBtn && !gateSignInBtn.disabled) gateSignInBtn.focus();
+  }
+
+  function hasConsentedBefore() {
+    try {
+      return localStorage.getItem(CONSENT_KEY) === "1";
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function rememberConsent() {
+    try {
+      localStorage.setItem(CONSENT_KEY, "1");
+    } catch (_) {}
+  }
+
+  // Google Identity Services loads async; enable the button once it is ready.
+  function waitForGis(timeoutMs = 10000) {
+    return new Promise((resolve) => {
+      const started = Date.now();
+      (function check() {
+        if (window.google && window.google.accounts && window.google.accounts.oauth2) return resolve(true);
+        if (Date.now() - started >= timeoutMs) return resolve(false);
+        setTimeout(check, 100);
+      })();
+    });
   }
 
   function setDriveStatus(text) {
@@ -367,6 +412,7 @@
   }
 
   function runStandalonePickerPopupMode() {
+    showGate(false);
     document.title = "PSSST · Pick from Drive";
     const cover = document.createElement("div");
     cover.style.cssText =
@@ -595,9 +641,19 @@
     if (!resp || resp.error) {
       const errMsg = (resp && (resp.error_description || resp.error)) || "Sign-in cancelled";
       paintSignedIn(false, `Sign-in failed (${errMsg}) · using Sample calendar`);
+      setGateStatus(
+        resp && resp.error === "access_denied"
+          ? "Google said no. Check you are a test user and the app has the Drive and Calendar scopes."
+          : `Sign-in failed: ${errMsg}`,
+        true
+      );
+      if (gateSignInBtn) gateSignInBtn.disabled = false;
       return;
     }
     accessToken = resp.access_token;
+    rememberConsent();
+    setGateStatus("");
+    showGate(false);
     paintSignedIn(true, "Signed in · loading Your calendar…");
 
     try {
@@ -631,22 +687,39 @@
       client_id: publicConfig.google_client_id,
       scope: SCOPES,
       callback: onTokenResponse,
+      error_callback: (err) => {
+        const type = (err && err.type) || "unknown";
+        const msg =
+          type === "popup_closed" ? "Sign-in window closed. Try again." :
+          type === "popup_failed_to_open" ? "Chrome blocked the sign-in window. Allow pop-ups and try again." :
+          `Sign-in failed (${type}).`;
+        setGateStatus(msg, true);
+        setAuthStatus(msg);
+        if (gateSignInBtn) gateSignInBtn.disabled = false;
+      },
     });
     return tokenClient;
   }
 
   function handleSignInClick() {
+    const fail = (msg) => {
+      setAuthStatus(msg);
+      setGateStatus(msg, true);
+      if (gateSignInBtn) gateSignInBtn.disabled = false;
+    };
     if (!publicConfig.google_client_id) {
-      setAuthStatus("Google sign-in is not configured on this server.");
+      fail("Google sign-in is not configured on this server.");
       return;
     }
     const client = ensureTokenClient();
     if (!client) {
-      setAuthStatus("Google Identity Services is still loading — tap again in a second.");
+      fail("Google sign-in is still loading. Tap again in a second.");
       return;
     }
     setAuthStatus("Opening Google sign-in…");
-    client.requestAccessToken({ prompt: "consent" });
+    setGateStatus("Opening Google sign-in…");
+    // First time: show the consent screen. After that Google can skip straight to the account picker.
+    client.requestAccessToken({ prompt: hasConsentedBefore() ? "" : "consent" });
   }
 
   function handleSignOutClick() {
@@ -664,6 +737,9 @@
       window.PssstUI.restoreSampleCalendar();
     }
     paintSignedIn(false, "Signed out · using Sample calendar");
+    setGateStatus("Signed out.");
+    if (gateSignInBtn) gateSignInBtn.disabled = !ensureTokenClient();
+    showGate(true);
     window.dispatchEvent(new CustomEvent("pssst:google-auth", { detail: { signedIn: false } }));
   }
 
@@ -679,12 +755,32 @@
       if (signInBtn) signInBtn.classList.add("hidden");
       if (pickFromDriveBtn) pickFromDriveBtn.classList.add("hidden");
       setAuthStatus("Using Sample calendar");
+      setGateStatus("Google sign-in isn't set up on this server yet.", true);
       return;
     }
     paintSignedIn(false, "Signed out · using Sample calendar");
+
+    const ready = await waitForGis();
+    if (ready && ensureTokenClient()) {
+      if (gateSignInBtn) gateSignInBtn.disabled = false;
+      setGateStatus("");
+      if (gateEl && !gateEl.hidden && gateSignInBtn) gateSignInBtn.focus();
+    } else {
+      setGateStatus("Couldn't load Google sign-in. Check your connection and reopen the panel.", true);
+    }
   }
 
   if (signInBtn) signInBtn.addEventListener("click", handleSignInClick);
+  if (gateSignInBtn) {
+    gateSignInBtn.addEventListener("click", () => {
+      gateSignInBtn.disabled = true;
+      handleSignInClick();
+    });
+  }
+  if (gateSkipBtn) {
+    // Demo path for people who are not test users (judges): the sample meeting, no Google.
+    gateSkipBtn.addEventListener("click", () => showGate(false));
+  }
   if (signOutBtn) signOutBtn.addEventListener("click", handleSignOutClick);
   if (pickFromDriveBtn) {
     pickFromDriveBtn.addEventListener("click", () => openDrivePicker(null));
