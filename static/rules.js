@@ -65,6 +65,9 @@
 
   const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/;
 
+  const RESCHEDULE_CUE_RE =
+    /\b(actually|sorry|instead|move|moving|moved|reschedule|make it|let'?s do|push|shift|how about|change(?:d)? it)\b/i;
+
   function createInitialState(overrides) {
     const mode = normalizeMode((overrides && overrides.mode) || "standard");
     const base = {
@@ -76,6 +79,7 @@
       flagged: {},
       silenced: {},
       saidNumbers: {},
+      openTimeClash: null,
       promises: [],
       cards: [],
     };
@@ -334,11 +338,39 @@
     return m === 0 ? h12 + suffix : h12 + ":" + String(m).padStart(2, "0") + suffix;
   }
 
-  function formatUtcDay(ms) {
+  function formatSpokenDay(ms) {
     const dt = new Date(ms);
-    const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    return days[dt.getUTCDay()] + " " + dt.getUTCDate() + " " + months[dt.getUTCMonth()];
+    const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    return days[dt.getUTCDay()];
+  }
+
+  function formatSpokenSlot(slotMs, refStartMs) {
+    const slotDay = new Date(slotMs).toISOString().slice(0, 10);
+    const refDay = refStartMs ? new Date(refStartMs).toISOString().slice(0, 10) : "";
+    if (refDay && slotDay === refDay) {
+      return "at " + formatUtcTime(slotMs);
+    }
+    return formatSpokenDay(slotMs) + " at " + formatUtcTime(slotMs);
+  }
+
+  function cleanEventTitle(rawTitle) {
+    let s = String(rawTitle || "another event")
+      .replace(/\s*\([^)]*\)/g, "")
+      .replace(/^(?:away|busy|ooo|out of office)\s*[:\-–]\s*/i, "")
+      .trim();
+    if (!s) return "another event";
+    if (s.includes("+")) {
+      const parts = s.split(/\s*\+\s*/).filter(Boolean);
+      if (parts.length >= 2 && s.length > 26 && /^(?:travel|commute|drive|transit|buffer)\b/i.test(parts[0])) {
+        s = parts.slice(1).join(" and ");
+      } else {
+        s = parts.join(" and ");
+      }
+    }
+    if (s.length > 42) {
+      s = s.slice(0, 40).replace(/\s+\S*$/, "") + "…";
+    }
+    return s;
   }
 
   function findNextFreeSlot(busyList, reqStartMs, clashEndMs, durationMs) {
@@ -383,13 +415,10 @@
           nextMorning = iv.end;
         }
       }
-      return formatUtcDay(nextMorning) + " " + formatUtcTime(nextMorning);
+      return formatSpokenSlot(nextMorning, reqStartMs);
     }
 
-    if (candDay !== reqDay) {
-      return formatUtcDay(candidate) + " " + formatUtcTime(candidate);
-    }
-    return formatUtcTime(candidate);
+    return formatSpokenSlot(candidate, reqStartMs);
   }
 
   function decideNumber(args, state, speakerOverride) {
@@ -533,6 +562,8 @@
       expected: fact.value,
       unit: factUnit,
       headline: headline,
+      bannerTitle: headline,
+      bannerSub: sourceLabel,
       source: sourceLabel,
       page: fact.page || extractPageFromSource(sourceLabel),
       quote: args.quote || "",
@@ -578,6 +609,33 @@
     });
 
     if (!clash) {
+      // Smart reschedule self-correction: if an open time clash was just moved to a free slot, turn it green.
+      const open = state.openTimeClash;
+      if (open && !hasKey(state.flagged, open.key + "::corrected")) {
+        const movedSlot = formatSpokenSlot(reqStartMs, open.clashStartMs);
+        const isReschedule =
+          RESCHEDULE_CUE_RE.test(args.quote || "") ||
+          (open.nextFree && movedSlot.toLowerCase() === open.nextFree.toLowerCase());
+        if (isReschedule) {
+          addKey(state.flagged, open.key + "::corrected");
+          state.openTimeClash = null;
+          return {
+            level: "corrected",
+            say: null,
+            card: {
+              id: open.key,
+              key: open.key,
+              level: "corrected",
+              type: "time",
+              start: startStr,
+              headline: "Moved to " + movedSlot.replace(/^at\s+/i, ""),
+              source: "Your calendar",
+              quote: args.quote || "",
+              corrected: true,
+            },
+          };
+        }
+      }
       return { level: "none", say: null, card: null };
     }
 
@@ -593,11 +651,20 @@
     const isStop = own && highImportance;
     const level = isStop ? "stop" : "check";
 
-    const title = clash.title || "another event";
-    const headline = "Clashes with " + title + ". Next free: " + nextFree + ".";
+    const shortTitle = cleanEventTitle(clash.title || "another event");
+    const bannerTitle = "Busy — " + shortTitle;
+    const bannerSub = "Free " + nextFree;
+    const headline = bannerTitle + ". " + bannerSub + ".";
     const say = isStop && !state.muted
-      ? "You have " + title + " then. Next free is " + nextFree + "."
+      ? "Heads up — " + shortTitle + " then. Free " + nextFree + "."
       : null;
+
+    state.openTimeClash = {
+      key: key,
+      title: shortTitle,
+      clashStartMs: reqStartMs,
+      nextFree: nextFree,
+    };
 
     const card = {
       id: key,
@@ -606,6 +673,8 @@
       type: "time",
       start: startStr,
       headline: headline,
+      bannerTitle: bannerTitle,
+      bannerSub: bannerSub,
       source: clash.source_label || "Your calendar",
       quote: args.quote || "",
       clash: clash,

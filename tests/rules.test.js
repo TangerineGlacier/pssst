@@ -373,6 +373,22 @@ test("B4: check_time agreed clash with demo/calendar.json (flight SQ318 + multi-
   );
   assert.equal(rFree.level, "none");
 
+  // Tomorrow 10am sample meeting (Investor update call) -> Stop + whisper!
+  const rTomorrow = decide(
+    {
+      name: "check_time",
+      args: {
+        start: "2026-12-06T10:00:00",
+        agreed: true,
+        importance: "high",
+        quote: "Tomorrow 10am",
+      },
+    },
+    state
+  );
+  assert.equal(rTomorrow.level, "stop");
+  assert.ok(rTomorrow.say && rTomorrow.say.includes("Investor update call"));
+
   // Not agreed (proposal) -> silent
   const rProp = decide(
     {
@@ -514,4 +530,46 @@ test("G2: Drive-picked file whisper names the file and page", () => {
   assert.equal(res.level, "stop");
   assert.match(res.say, /Board Update, page 3/);
   assert.equal(res.card.source, "Board Update, p.3");
+});
+
+test("B4+: concise natural clash whisper and smart reschedule self-correction", () => {
+  const state = createInitialState({ calendar: DEMO_CALENDAR });
+
+  const clash = decide(
+    {
+      name: "check_time",
+      speaker: "you",
+      args: { start: "2026-12-11T15:00", agreed: true, importance: "high", quote: "Friday 3pm works." },
+    },
+    state
+  );
+  assert.equal(clash.level, "stop");
+  assert.equal(clash.say, "Heads up — flight SQ318 then. Free Saturday at 9am.");
+  assert.equal(clash.card.bannerTitle, "Busy — flight SQ318");
+  assert.equal(clash.card.bannerSub, "Free Saturday at 9am");
+
+  // Unrelated later meeting (no reschedule cue, doesn't match suggested slot) stays silent.
+  const unrelated = decide(
+    {
+      name: "check_time",
+      speaker: "you",
+      args: { start: "2026-12-10T14:00", agreed: true, importance: "high", quote: "Ok, Thursday 2pm confirmed." },
+    },
+    state
+  );
+  assert.equal(unrelated.level, "none");
+
+  // Rescheduling to a free time flips the open clash card green and stays silent.
+  const fixed = decide(
+    {
+      name: "check_time",
+      speaker: "you",
+      args: { start: "2026-12-12T09:00", agreed: true, importance: "high", quote: "Oh sorry, let's do Saturday 9am instead." },
+    },
+    state
+  );
+  assert.equal(fixed.level, "corrected");
+  assert.equal(fixed.say, null);
+  assert.equal(fixed.card.key, clash.card.key);
+  assert.equal(fixed.card.headline, "Moved to Saturday at 9am");
 });

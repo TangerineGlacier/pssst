@@ -6,6 +6,9 @@
   const OUTPUT_SAMPLE_RATE = 24000;
   const WHISPER_FALLBACK_MS = 8000;
   const CALIBRATION_MS = 2000;
+  const CALIBRATION_SKIP_MS = 300;
+  const MIN_QUIET_THRESHOLD = 0.010;
+  const MAX_QUIET_THRESHOLD = 0.050;
   const QUIET_HOLD_MS = 700;
   const SPEAKER_WINDOW_MS = 3000;
   const SPEAKER_MIN_RMS = 0.003;
@@ -140,7 +143,7 @@
       "Do not call a tool for greetings, questions, what-ifs, targets, numbers quoted from someone else, or a number the speaker corrects in the same breath (for example '4, sorry, 6.2'). Wait for the sentence to end.",
       getActiveBrief(),
       "Give every tool call an `importance`: high, medium or low.",
-      "Stay silent unless a tool result contains `say`. Then say exactly those words, quietly, once, and nothing else.",
+      "Stay silent unless a tool result contains `say`. Then whisper those words naturally, calmly, and briefly, once, and nothing else.",
     ].join("\n");
   }
 
@@ -186,13 +189,18 @@
   let tabLoudnessWindow = [];
   let currentSpeaker = "you";
 
-  // Mic quiet-level detection & 2-second room calibration (§4 & §9.7)
+  // Mic quiet-level detection & continuous quiet-floor tracking (§4 & §9.7)
   let calibrating = false;
   let calibrationStartedAt = 0;
   let calibrationSamples = [];
+  let noiseFloor = 0.008;
   let quietThreshold = 0.02;
   let lastLoudAt = 0;
   let micQuiet = true;
+
+  function thresholdFromFloor(floor) {
+    return Math.min(MAX_QUIET_THRESHOLD, Math.max(MIN_QUIET_THRESHOLD, floor * 1.8 + 0.005));
+  }
 
   // Whisper capture & playback queues (enforced by code, §4 & §9.4/§9.6)
   let captureQueue = [];
@@ -357,10 +365,16 @@
     addLog("Played soft tick");
   }
 
-  function enqueueWhisperCapture(sayText, key) {
+  function formatBannerSub(detail, statusText) {
+    return detail ? `${detail} · ${statusText}` : statusText;
+  }
+
+  function enqueueWhisperCapture(sayText, key, bannerTitle, bannerSub) {
     const slot = {
       key: key || "",
       say: sayText,
+      bannerTitle: bannerTitle || sayText,
+      bannerSub: bannerSub || "",
       chunks: [],
       gotFirstAudio: false,
       timer: null,
@@ -374,7 +388,7 @@
     addLog(`Waiting for whisper audio: "${sayText}"`);
   }
 
-  function cancelWhisperForKey(key) {
+  function cancelWhisperForKey(key, headline) {
     if (!key) return;
     let cancelled = 0;
 
@@ -395,7 +409,7 @@
       addLog(`Cancelled held whisper (self-corrected): ${key}`);
     }
     if (activeBannerKey === key) {
-      showWhisperBanner("Corrected", "Self-correction caught — whisper cancelled.", key, true);
+      showWhisperBanner(headline || "Corrected", "Self-correction caught — whisper cancelled.", key, true);
     }
   }
 
@@ -415,7 +429,13 @@
       return;
     }
     const pcm = concatInt16(slot.chunks);
-    playbackQueue.push({ key: slot.key, say: slot.say, pcm });
+    playbackQueue.push({
+      key: slot.key,
+      say: slot.say,
+      bannerTitle: slot.bannerTitle,
+      bannerSub: slot.bannerSub,
+      pcm,
+    });
     addLog(`Whisper buffered (${(pcm.length / OUTPUT_SAMPLE_RATE).toFixed(2)}s, ${reason})`);
     drainPlaybackQueue();
   }
@@ -718,17 +738,20 @@
     micFill.style.width = `${pct}%`;
 
     if (calibrating) {
-      calibrationSamples.push(rms);
+      if (now - calibrationStartedAt >= CALIBRATION_SKIP_MS) {
+        calibrationSamples.push(rms);
+      }
       micStateEl.textContent = "Calibrating…";
       micStateEl.className = "mic-state";
       if (now - calibrationStartedAt >= CALIBRATION_MS && calibrationSamples.length > 0) {
         const sorted = [...calibrationSamples].sort((a, b) => a - b);
-        const p75 = sorted[Math.floor(sorted.length * 0.75)] || 0;
-        quietThreshold = Math.min(0.12, Math.max(0.012, p75 * 2.2 + 0.006));
+        const p25 = sorted[Math.floor(sorted.length * 0.25)] || 0;
+        noiseFloor = p25;
+        quietThreshold = thresholdFromFloor(noiseFloor);
         calibrating = false;
         micThresh.style.left = `${Math.min(98, Math.round(quietThreshold * 400))}%`;
         addLog(
-          `Room noise calibrated (ambient=${p75.toFixed(4)}, threshold=${quietThreshold.toFixed(4)})`
+          `Room noise calibrated (floor=${noiseFloor.toFixed(4)}, threshold=${quietThreshold.toFixed(4)})`
         );
       }
       return;
@@ -744,6 +767,13 @@
       micStateEl.className = "mic-state speaking";
       return;
     }
+
+    // Continuously track quiet noise floor (fast drop on silence, gentle rise on ambient shift, frozen during speech).
+    noiseFloor = rms < noiseFloor
+      ? noiseFloor * 0.90 + rms * 0.10
+      : noiseFloor * 0.99 + rms * 0.01;
+    quietThreshold = thresholdFromFloor(noiseFloor);
+    micThresh.style.left = `${Math.min(98, Math.round(quietThreshold * 400))}%`;
 
     if (now - lastLoudAt >= QUIET_HOLD_MS) {
       micQuiet = true;
@@ -767,7 +797,11 @@
     if (isPlayingWhisper || playbackQueue.length === 0 || !audioCtx) return;
     if (!micQuiet) {
       const next = playbackQueue[0];
-      showWhisperBanner(next.say, "Tick played — holding whisper until you pause…", next.key);
+      showWhisperBanner(
+        next.bannerTitle || next.say,
+        formatBannerSub(next.bannerSub, "Waiting for you to pause…"),
+        next.key
+      );
       addLog(`Holding whisper until mic is quiet: "${next.say}"`);
       return;
     }
@@ -791,14 +825,22 @@
         currentWhisperSource = null;
       }
       isPlayingWhisper = false;
-      showWhisperBanner(item.say, "Whispered", item.key);
+      showWhisperBanner(
+        item.bannerTitle || item.say,
+        formatBannerSub(item.bannerSub, "Whispered"),
+        item.key
+      );
       drainPlaybackQueue();
     };
 
     if (audioCtx.state === "suspended") {
       audioCtx.resume().catch(() => {});
     }
-    showWhisperBanner(item.say, "Whispering…", item.key);
+    showWhisperBanner(
+      item.bannerTitle || item.say,
+      formatBannerSub(item.bannerSub, "Whispering…"),
+      item.key
+    );
     addLog(`Playing whisper: "${item.say}"`);
     src.start();
   }
@@ -880,6 +922,8 @@
     calibrating = true;
     calibrationStartedAt = performance.now();
     calibrationSamples = [];
+    noiseFloor = 0.008;
+    quietThreshold = 0.02;
     lastLoudAt = 0;
     micQuiet = false;
     micThresh.style.left = `${Math.min(98, Math.round(quietThreshold * 400))}%`;
@@ -986,7 +1030,7 @@
     for (const { decision } of evaluated) {
       if (decision && decision.level === "corrected" && decision.card && decision.card.key) {
         correctedKeys.add(decision.card.key);
-        cancelWhisperForKey(decision.card.key);
+        cancelWhisperForKey(decision.card.key, decision.card.headline);
       }
     }
 
@@ -1001,9 +1045,11 @@
 
       if (shouldWhisper) {
         // SPEC §4: Red card and soft tick come at once; voice waits for next pause.
+        const bannerTitle = (decision.card && decision.card.bannerTitle) || decision.say;
+        const bannerSub = (decision.card && decision.card.bannerSub) || "";
         playSoftTick();
-        showWhisperBanner(decision.say, "Tick played — waiting for you to pause…", key);
-        enqueueWhisperCapture(decision.say, key);
+        showWhisperBanner(bannerTitle, formatBannerSub(bannerSub, "Waiting for you to pause…"), key);
+        enqueueWhisperCapture(decision.say, key, bannerTitle, bannerSub);
         return {
           id: fc.id,
           name: fc.name,

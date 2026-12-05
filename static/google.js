@@ -157,15 +157,30 @@
     return { todayMeetings, busyBlocks };
   }
 
-  function loadPickerApi() {
-    if (pickerLoaded && window.google && window.google.picker) {
+  function waitForGapi(timeoutMs = 6000) {
+    if (window.gapi && typeof window.gapi.load === "function") {
       return Promise.resolve();
     }
     return new Promise((resolve, reject) => {
-      if (!window.gapi || typeof window.gapi.load !== "function") {
-        reject(new Error("Google Picker API is still loading — try again in a second."));
-        return;
-      }
+      const started = Date.now();
+      const timer = setInterval(() => {
+        if (window.gapi && typeof window.gapi.load === "function") {
+          clearInterval(timer);
+          resolve();
+        } else if (Date.now() - started >= timeoutMs) {
+          clearInterval(timer);
+          reject(new Error("Google Picker API did not finish loading — try again."));
+        }
+      }, 100);
+    });
+  }
+
+  async function loadPickerApi() {
+    if (pickerLoaded && window.google && window.google.picker) {
+      return;
+    }
+    await waitForGapi();
+    await new Promise((resolve, reject) => {
       window.gapi.load("picker", {
         callback: () => {
           pickerLoaded = true;
@@ -174,6 +189,190 @@
         onerror: () => reject(new Error("Failed to load Google Picker library.")),
       });
     });
+  }
+
+  function cleanupPickerDom(picker) {
+    try {
+      if (picker && typeof picker.setVisible === "function") {
+        picker.setVisible(false);
+      }
+      if (picker && typeof picker.dispose === "function") {
+        picker.dispose();
+      }
+    } catch (_) {}
+    document.querySelectorAll(".picker-dialog, .picker-dialog-bg").forEach((el) => el.remove());
+  }
+
+  async function showPickerModal({ token, pickerApiKey, projectNumber, onPicked, onCancel }) {
+    await loadPickerApi();
+
+    let closed = false;
+    let picker = null;
+
+    function finish(fn, arg) {
+      if (closed) return;
+      closed = true;
+      window.removeEventListener("keydown", onKeyDown, true);
+      cleanupPickerDom(picker);
+      if (typeof fn === "function") fn(arg);
+    }
+
+    function onKeyDown(ev) {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        finish(onCancel);
+      }
+    }
+
+    const view = new window.google.picker.DocsView(window.google.picker.ViewId.DOCS)
+      .setMimeTypes(`${PDF_MIME},${SLIDES_MIME}`)
+      .setIncludeFolders(true)
+      .setSelectFolderEnabled(false);
+
+    const w = Math.max(320, Math.min(900, window.innerWidth - 24));
+    const h = Math.max(400, Math.min(620, window.innerHeight - 24));
+
+    const builder = new window.google.picker.PickerBuilder()
+      .addView(view)
+      .setOAuthToken(token)
+      .setDeveloperKey(pickerApiKey)
+      .setAppId(projectNumber)
+      .setOrigin(window.location.origin)
+      .setSize(w, h)
+      .setTitle("Pick a PDF or Google Slides deck")
+      .setCallback((data) => {
+        if (data.action === window.google.picker.Action.CANCEL) {
+          finish(onCancel);
+        } else if (data.action === window.google.picker.Action.PICKED && data.docs && data.docs[0]) {
+          finish(onPicked, data.docs[0]);
+        }
+      });
+
+    if (window.innerWidth < 540 && window.google.picker.Feature && window.google.picker.Feature.NAV_HIDDEN) {
+      builder.enableFeature(window.google.picker.Feature.NAV_HIDDEN);
+    }
+
+    picker = builder.build();
+    window.addEventListener("keydown", onKeyDown, true);
+    picker.setVisible(true);
+
+    // Allow clicking outside the modal backdrop to escape if Google Picker ever renders blank.
+    setTimeout(() => {
+      if (closed) return;
+      document.querySelectorAll(".picker-dialog-bg").forEach((bg) => {
+        bg.addEventListener("click", () => finish(onCancel), { once: true });
+      });
+    }, 150);
+  }
+
+  function openDrivePickerInPopup(targetMeetingId) {
+    const popup = window.open(
+      `${window.location.origin}/?drive_picker=1`,
+      "pssst_drive_picker",
+      "width=920,height=660,resizable=yes,scrollbars=yes"
+    );
+    if (!popup) {
+      setDriveStatus("Popup blocked — allow popups for PSSST or use 'Grant mic in tab' to pick from Drive.");
+      return;
+    }
+
+    setDriveStatus("Opening Drive picker window…");
+
+    let pollTimer = null;
+    function teardown() {
+      window.removeEventListener("message", onPopupMsg);
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    async function onPopupMsg(ev) {
+      if (ev.origin !== window.location.origin || ev.source !== popup) return;
+      const msg = ev.data || {};
+      if (msg.type === "pssst:drive-picker-ready") {
+        popup.postMessage(
+          {
+            type: "pssst:drive-picker-init",
+            token: accessToken,
+            targetMeetingId,
+            config: publicConfig,
+          },
+          window.location.origin
+        );
+      } else if (msg.type === "pssst:drive-picked" && msg.doc) {
+        teardown();
+        try {
+          await ingestDriveFile(msg.doc, msg.targetMeetingId);
+        } catch (err) {
+          setDriveStatus(`Pick from Drive failed: ${err.message}`);
+        }
+      } else if (msg.type === "pssst:drive-cancelled") {
+        teardown();
+        setDriveStatus("");
+      } else if (msg.type === "pssst:drive-error") {
+        teardown();
+        setDriveStatus(`Pick from Drive error: ${msg.message || "Unknown error"}`);
+      }
+    }
+
+    window.addEventListener("message", onPopupMsg);
+    pollTimer = setInterval(() => {
+      if (popup.closed) {
+        teardown();
+        if (uploadStatusEl && uploadStatusEl.textContent === "Opening Drive picker window…") {
+          setDriveStatus("");
+        }
+      }
+    }, 400);
+  }
+
+  function runStandalonePickerPopupMode() {
+    document.title = "PSSST · Pick from Drive";
+    const cover = document.createElement("div");
+    cover.style.cssText =
+      "position:fixed;inset:0;z-index:500;display:grid;place-items:center;padding:24px;font-family:system-ui,-apple-system,sans-serif;color:#52525b;background:#fafafa;text-align:center;";
+    cover.innerHTML = `
+      <div>
+        <p id="pickerPopupMsg" style="margin:0 0 8px;font-size:14px;color:#18181b;font-weight:500;">Opening Google Drive picker…</p>
+        <p style="margin:0;font-size:12px;">Press Esc or close this window to cancel.</p>
+      </div>
+    `;
+    document.body.appendChild(cover);
+    const msgEl = document.getElementById("pickerPopupMsg");
+
+    window.addEventListener("message", async (ev) => {
+      if (ev.origin !== window.location.origin || ev.source !== window.opener) return;
+      const msg = ev.data || {};
+      if (msg.type !== "pssst:drive-picker-init") return;
+      const cfg = msg.config || {};
+      try {
+        await showPickerModal({
+          token: msg.token,
+          pickerApiKey: cfg.google_picker_api_key,
+          projectNumber: cfg.cloud_project_number,
+          onPicked: (doc) => {
+            window.opener.postMessage(
+              { type: "pssst:drive-picked", doc, targetMeetingId: msg.targetMeetingId },
+              window.location.origin
+            );
+            window.close();
+          },
+          onCancel: () => {
+            window.opener.postMessage({ type: "pssst:drive-cancelled" }, window.location.origin);
+            window.close();
+          },
+        });
+      } catch (err) {
+        if (msgEl) msgEl.textContent = `Could not open Drive picker: ${err.message}`;
+        window.opener.postMessage(
+          { type: "pssst:drive-error", message: err.message },
+          window.location.origin
+        );
+      }
+    });
+
+    window.opener.postMessage({ type: "pssst:drive-picker-ready" }, window.location.origin);
   }
 
   async function ingestDriveFile(doc, targetMeetingId) {
@@ -230,38 +429,30 @@
       return;
     }
 
+    // Inside Chrome Side Panel / embedded iframe, Google Picker's nested iframe is blocked and overflows ~360px.
+    // Open a clean top-level same-origin popup window instead.
+    if (window.self !== window.top) {
+      openDrivePickerInPopup(targetMeetingId);
+      return;
+    }
+
     try {
       setDriveStatus("Opening Google Drive picker…");
-      await loadPickerApi();
-
-      const view = new window.google.picker.DocsView(window.google.picker.ViewId.DOCS)
-        .setMimeTypes(`${PDF_MIME},${SLIDES_MIME}`)
-        .setIncludeFolders(true)
-        .setSelectFolderEnabled(false);
-
-      const picker = new window.google.picker.PickerBuilder()
-        .addView(view)
-        .setOAuthToken(accessToken)
-        .setDeveloperKey(publicConfig.google_picker_api_key)
-        .setAppId(publicConfig.cloud_project_number)
-        .setOrigin(window.location.origin)
-        .setTitle("Pick a PDF or Google Slides deck")
-        .setCallback(async (data) => {
-          if (data.action === window.google.picker.Action.CANCEL) {
-            setDriveStatus("");
-            return;
+      await showPickerModal({
+        token: accessToken,
+        pickerApiKey: publicConfig.google_picker_api_key,
+        projectNumber: publicConfig.cloud_project_number,
+        onPicked: async (doc) => {
+          try {
+            await ingestDriveFile(doc, targetMeetingId);
+          } catch (err) {
+            setDriveStatus(`Pick from Drive failed: ${err.message}`);
           }
-          if (data.action === window.google.picker.Action.PICKED && data.docs && data.docs[0]) {
-            try {
-              await ingestDriveFile(data.docs[0], targetMeetingId);
-            } catch (err) {
-              setDriveStatus(`Pick from Drive failed: ${err.message}`);
-            }
-          }
-        })
-        .build();
-
-      picker.setVisible(true);
+        },
+        onCancel: () => {
+          setDriveStatus("");
+        },
+      });
     } catch (err) {
       setDriveStatus(`Pick from Drive error: ${err.message}`);
     }
@@ -379,5 +570,12 @@
     openDrivePicker,
   };
 
-  initConfig();
+  const isDrivePickerPopup =
+    new URLSearchParams(window.location.search).has("drive_picker") && Boolean(window.opener);
+
+  if (isDrivePickerPopup) {
+    runStandalonePickerPopupMode();
+  } else {
+    initConfig();
+  }
 })();
