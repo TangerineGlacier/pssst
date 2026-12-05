@@ -18,6 +18,7 @@ You fix it before anyone notices.
 [![License: MIT](https://img.shields.io/badge/license-MIT-18181b?style=for-the-badge)](LICENSE)
 
 [**Try it live**](https://pssst-406715879130.asia-southeast1.run.app) ·
+[Watch the demo](#-watch-the-demo) ·
 [How it works](#-how-it-works) ·
 [Install](#-quick-start) ·
 [Deploy](#%EF%B8%8F-deploy-to-cloud-run) ·
@@ -26,6 +27,18 @@ You fix it before anyone notices.
 </div>
 
 ---
+
+## 🎬 Watch the demo
+
+<div align="center">
+
+<a href="demo/pssst-how-it-works.mp4"><img src="demo/pssst-how-it-works.jpg" alt="PSSST demo video: the whisper catching a wrong churn number" width="800" /></a>
+
+**[▶ Watch how it works (48 s, MP4)](demo/pssst-how-it-works.mp4)**
+
+</div>
+
+A renewal call with Wei Ling: you say the wrong churn number, the whisper catches it, a calendar clash gets flagged, the next meeting goes on your calendar, and the call ends with "who owes what" already drafted.
 
 ## 🤫 What is pssst?
 
@@ -188,7 +201,7 @@ pssst/
 │   ├── ui.js           cards and end page
 │   └── google.js       optional sign-in, Calendar, Drive picker
 ├── extension/          Chrome side panel extension
-├── demo/               sample calendar, deck and scripted test meetings
+├── demo/               sample calendar, deck, scripted test meetings and the demo video
 ├── tests/              backend + rules tests
 ├── score.mjs           the "staying quiet" score script
 ├── docs/               deploy runbook and decision records
