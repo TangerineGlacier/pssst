@@ -8,39 +8,8 @@
   const CALIBRATION_MS = 2000;
   const QUIET_HOLD_MS = 700;
 
-  // Sample facts from demo/deck.html (Lumen Desk — Q3 2026 Business Review)
-  const SAMPLE_FACTS = [
-    "ARR | Q3 2026 | S$4.8M | Your deck, p.2",
-    "ARR growth | Q3 2026 vs Q2 2026 | 12% | Your deck, p.2",
-    "paying customers | Q3 2026 | 312 | Your deck, p.2",
-    "net revenue retention | Q3 2026 | 108% | Your deck, p.2",
-    "gross margin | Q3 2026 | 71% | Your deck, p.2",
-    "headcount | Q3 2026 | 46 | Your deck, p.2",
-    "ARR | Q2 2026 | S$4.29M | Your deck, p.3",
-    "new customers | Q3 2026 | 34 | Your deck, p.3",
-    "new customers | Q2 2026 | 27 | Your deck, p.3",
-    "average deal size | Q3 2026 | S$15,400/year | Your deck, p.3",
-    "CAC payback | Q3 2026 | 14 months | Your deck, p.3",
-    "sales cycle | Q3 2026 | 38 days | Your deck, p.3",
-    "churn rate | Q4 2025 | 5.1% | Your deck, p.4",
-    "churn rate | Q1 2026 | 4.8% | Your deck, p.4",
-    "churn rate | Q2 2026 | 5.5% | Your deck, p.4",
-    "churn rate | Q3 2026 | 6.2% | Your deck, p.4",
-    "Pro plan price | today | S$22/seat/month | Your deck, p.5",
-    "Pro plan price | proposed from 1 Feb 2027 | S$24/seat/month | Your deck, p.5",
-    "Enterprise plan price | today | S$38/seat/month | Your deck, p.5",
-    "Enterprise plan price | proposed from 1 Feb 2027 | S$41/seat/month | Your deck, p.5",
-    "maximum discount without CEO approval | current | 15% | Your deck, p.5",
-    "Harbour Logistics seats | current | 240 | Your deck, p.6",
-    "Harbour Logistics discount | current | 12% | Your deck, p.6",
-    "Harbour Logistics contract value | current | S$96,307/year | Your deck, p.6",
-    "Harbour Logistics renewal date | current | 31 January 2027 | Your deck, p.6",
-    "support first-response time | Q3 2026 | 2.4 hours | Your deck, p.6",
-    "engineering team | current | 19 staff | Your deck, p.7",
-  ];
-
-  const STANDARD_BRIEF =
-    "This is a client renewal and pricing call. Business metrics, pricing, discounts, seat counts, agreed meeting times, and concrete commitments matter most: mark those importance: high. Small talk and side comments are low.";
+  const FALLBACK_BRIEF =
+    "This is a standard business call. Core metrics, pricing, discounts, seat counts, agreed meeting times, and concrete commitments matter most: mark those importance: high. Side remarks and rough estimates are low.";
 
   const TOOL_DECLARATIONS = [
     {
@@ -121,19 +90,52 @@
     },
   ];
 
+  function getSharedState() {
+    if (window.PssstUI && typeof window.PssstUI.getState === "function") {
+      return window.PssstUI.getState();
+    }
+    return {
+      facts: [],
+      calendar: { busy: [] },
+      mode: "standard",
+      muted: false,
+      flagged: {},
+      silenced: {},
+    };
+  }
+
+  function isMuted() {
+    return Boolean(getSharedState().muted);
+  }
+
+  function getActiveBrief() {
+    const st = getSharedState();
+    const rules = window.PssstRules;
+    if (rules && rules.MODE_CONFIG && rules.MODE_CONFIG[st.mode]) {
+      return rules.MODE_CONFIG[st.mode].brief;
+    }
+    return FALLBACK_BRIEF;
+  }
+
   function buildSystemInstruction() {
     const today = new Date().toISOString().slice(0, 10);
+    const st = getSharedState();
+    const facts = Array.isArray(st.facts) ? st.facts : [];
+    const factLines = facts.map(
+      (f) => `${f.metric} | ${f.period} | ${f.value}${f.unit ? " " + f.unit : ""} | ${f.source}`
+    );
+
     return [
       `You are Second Chair, a silent helper listening to a live meeting. Nobody is talking to you. Never answer, greet or comment. Today is ${today}.`,
       "The user's documents contain these facts:",
-      ...SAMPLE_FACTS,
+      ...factLines,
       "These facts are for reference only. Never call a tool about a fact unless someone has just said it out loud.",
       "Your only job is to call tools:",
       "`check_number` when someone states a number as fact about one of those metrics. Quantities only, never dates. The `quote` must contain the number as it was spoken.",
       "`check_time` when a meeting time is proposed or agreed. `agreed` is true only after the other person says yes. A proposal or a question (\"Can we meet Tuesday 2pm?\", \"Thursday 3:30?\") is `agreed: false`. Resolve a day name (\"Monday\") to its next date after today, never a past one.",
       "`log_promise` when a named person commits to a specific action (\"I'll…\", \"we'll…\", \"Wei Ling will…\"). Not a promise: \"let me check\", \"maybe we can\", \"we could\", \"someone should\".",
-      "Do not call a tool for greetings, questions, what-ifs, targets, numbers quoted from someone else, or a number the speaker corrects in the same breath. Wait for the sentence to end.",
-      STANDARD_BRIEF,
+      "Do not call a tool for greetings, questions, what-ifs, targets, numbers quoted from someone else, or a number the speaker corrects in the same breath (for example '4, sorry, 6.2'). Wait for the sentence to end.",
+      getActiveBrief(),
       "Give every tool call an `importance`: high, medium or low.",
       "Stay silent unless a tool result contains `say`. Then say exactly those words, quietly, once, and nothing else.",
     ].join("\n");
@@ -170,24 +172,12 @@
   let lastLoudAt = 0;
   let micQuiet = true;
 
-  // Rule engine state (shared with rules.js / fake-rules.js)
-  let ruleState = createRuleState();
-
   // Whisper capture & playback queues (enforced by code, §4 & §9.4/§9.6)
   let captureQueue = [];
   let playbackQueue = [];
   let isPlayingWhisper = false;
   let currentWhisperSource = null;
-
-  function createRuleState() {
-    return {
-      facts: [],
-      calendar: { busy: [] },
-      mode: "standard",
-      muted: false,
-      flagged: {},
-    };
-  }
+  let activeBannerKey = "";
 
   function setStatus(label, kind = "") {
     statusPill.textContent = label;
@@ -226,9 +216,15 @@
     args.textContent = JSON.stringify(fc.args || {});
 
     const dec = document.createElement("div");
-    if (decision && decision.say) {
+    if (decision && decision.say && !isMuted()) {
       dec.className = "tool-decision";
       dec.textContent = `→ [${decision.level || "stop"}] Whisper: "${decision.say}"`;
+    } else if (decision && decision.level === "stop" && isMuted()) {
+      dec.className = "tool-decision silent";
+      dec.textContent = "→ [stop] Muted (card only, no sound)";
+    } else if (decision && decision.level === "corrected") {
+      dec.className = "tool-decision silent";
+      dec.textContent = "→ [corrected] Self-corrected — whisper cancelled";
     } else {
       dec.className = "tool-decision silent";
       dec.textContent = `→ [${(decision && decision.level) || "none"}] Silent`;
@@ -309,47 +305,17 @@
     return out;
   }
 
-  function enqueueWhisperCapture(sayText) {
-    const slot = {
-      say: sayText,
-      chunks: [],
-      gotFirstAudio: false,
-      timer: null,
-    };
-    slot.timer = setTimeout(() => {
-      if (captureQueue[0] === slot) {
-        finalizeActiveWhisper("fallback-timeout");
-      }
-    }, WHISPER_FALLBACK_MS);
-    captureQueue.push(slot);
-    addLog(`Waiting for whisper audio: "${sayText}"`);
-  }
-
-  function finalizeActiveWhisper(reason) {
-    const slot = captureQueue.shift();
-    if (!slot) return;
-    if (slot.timer) {
-      clearTimeout(slot.timer);
-      slot.timer = null;
-    }
-    if (slot.chunks.length === 0) {
-      addLog(`Whisper dropped (${reason}, no audio received): "${slot.say}"`);
-      return;
-    }
-    const pcm = concatInt16(slot.chunks);
-    playbackQueue.push({ say: slot.say, pcm });
-    addLog(`Whisper buffered (${(pcm.length / OUTPUT_SAMPLE_RATE).toFixed(2)}s, ${reason})`);
-    drainPlaybackQueue();
-  }
-
-  function showWhisperBanner(headline, sub) {
+  function showWhisperBanner(headline, sub, key = "", corrected = false) {
+    activeBannerKey = key;
     whisperHeadline.textContent = headline;
     whisperSub.textContent = sub;
+    whisperBanner.classList.toggle("corrected", corrected);
     whisperBanner.classList.add("show");
   }
 
   function playSoftTick() {
-    if (!audioCtx) return;
+    // Code-enforced mute (§4): muted means no sound at all.
+    if (isMuted() || !audioCtx) return;
     if (audioCtx.state === "suspended") {
       audioCtx.resume().catch(() => {});
     }
@@ -367,6 +333,69 @@
     osc.start(now);
     osc.stop(now + 0.042);
     addLog("Played soft tick");
+  }
+
+  function enqueueWhisperCapture(sayText, key) {
+    const slot = {
+      key: key || "",
+      say: sayText,
+      chunks: [],
+      gotFirstAudio: false,
+      timer: null,
+    };
+    slot.timer = setTimeout(() => {
+      if (captureQueue[0] === slot) {
+        finalizeActiveWhisper("fallback-timeout");
+      }
+    }, WHISPER_FALLBACK_MS);
+    captureQueue.push(slot);
+    addLog(`Waiting for whisper audio: "${sayText}"`);
+  }
+
+  function cancelWhisperForKey(key) {
+    if (!key) return;
+    let cancelled = 0;
+
+    captureQueue = captureQueue.filter((slot) => {
+      if (slot.key === key) {
+        if (slot.timer) clearTimeout(slot.timer);
+        cancelled++;
+        return false;
+      }
+      return true;
+    });
+
+    const beforePlay = playbackQueue.length;
+    playbackQueue = playbackQueue.filter((item) => item.key !== key);
+    cancelled += beforePlay - playbackQueue.length;
+
+    if (cancelled > 0) {
+      addLog(`Cancelled held whisper (self-corrected): ${key}`);
+    }
+    if (activeBannerKey === key) {
+      showWhisperBanner("Corrected", "Self-correction caught — whisper cancelled.", key, true);
+    }
+  }
+
+  function finalizeActiveWhisper(reason) {
+    const slot = captureQueue.shift();
+    if (!slot) return;
+    if (slot.timer) {
+      clearTimeout(slot.timer);
+      slot.timer = null;
+    }
+    if (isMuted()) {
+      addLog(`Whisper dropped (muted): "${slot.say}"`);
+      return;
+    }
+    if (slot.chunks.length === 0) {
+      addLog(`Whisper dropped (${reason}, no audio received): "${slot.say}"`);
+      return;
+    }
+    const pcm = concatInt16(slot.chunks);
+    playbackQueue.push({ key: slot.key, say: slot.say, pcm });
+    addLog(`Whisper buffered (${(pcm.length / OUTPUT_SAMPLE_RATE).toFixed(2)}s, ${reason})`);
+    drainPlaybackQueue();
   }
 
   function updateMicActivity(rms) {
@@ -416,11 +445,15 @@
   }
 
   function drainPlaybackQueue() {
-    // Code-enforced rule (§4): never play a whisper while the user's mic is active.
+    // Code-enforced rules (§4): never play if muted or while user's mic is active.
+    if (isMuted()) {
+      clearWhisperQueues();
+      return;
+    }
     if (isPlayingWhisper || playbackQueue.length === 0 || !audioCtx) return;
     if (!micQuiet) {
       const next = playbackQueue[0];
-      showWhisperBanner(next.say, "Tick played — holding whisper until you pause…");
+      showWhisperBanner(next.say, "Tick played — holding whisper until you pause…", next.key);
       addLog(`Holding whisper until mic is quiet: "${next.say}"`);
       return;
     }
@@ -444,14 +477,14 @@
         currentWhisperSource = null;
       }
       isPlayingWhisper = false;
-      showWhisperBanner(item.say, "Whispered");
+      showWhisperBanner(item.say, "Whispered", item.key);
       drainPlaybackQueue();
     };
 
     if (audioCtx.state === "suspended") {
       audioCtx.resume().catch(() => {});
     }
-    showWhisperBanner(item.say, "Whispering…");
+    showWhisperBanner(item.say, "Whispering…", item.key);
     addLog(`Playing whisper: "${item.say}"`);
     src.start();
   }
@@ -470,6 +503,15 @@
     }
     isPlayingWhisper = false;
   }
+
+  // Immediately stop/drop any pending audio if Mute is turned on.
+  window.addEventListener("pssst:mute-change", (ev) => {
+    if (ev.detail && ev.detail.muted) {
+      clearWhisperQueues();
+      whisperBanner.classList.remove("show");
+      addLog("Mute on — cleared pending/playing audio (cards only)");
+    }
+  });
 
   async function startMic() {
     micStream = await navigator.mediaDevices.getUserMedia({
@@ -551,7 +593,6 @@
     };
 
     micSource.connect(workletNode);
-    // Keep the audio graph alive without routing mic audio to speakers.
     const muteGain = audioCtx.createGain();
     muteGain.gain.value = 0;
     workletNode.connect(muteGain);
@@ -582,30 +623,56 @@
       },
     };
     ws.send(JSON.stringify(setupMsg));
-    addLog("Sent Gemini 4 Live setup");
+    addLog(`Sent Gemini 4 Live setup (${(getSharedState().facts || []).length} facts, mode=${getSharedState().mode})`);
+  }
+
+  function evaluateToolCall(toolCall) {
+    if (window.PssstUI && typeof window.PssstUI.runToolCall === "function") {
+      return window.PssstUI.runToolCall(toolCall);
+    }
+    if (typeof window.decide === "function") {
+      return window.decide(toolCall, getSharedState());
+    }
+    return { level: "none", say: null, card: null };
   }
 
   function handleToolCalls(functionCalls) {
-    const functionResponses = functionCalls.map((fc) => {
+    // Evaluate all tool calls in the batch first so a same-batch self-correction suppresses the whisper.
+    const evaluated = functionCalls.map((fc) => {
       const toolCall = {
         id: fc.id,
         name: fc.name,
         args: fc.args || {},
         speaker: "you",
       };
-      const decision =
-        typeof window.decide === "function"
-          ? window.decide(toolCall, ruleState)
-          : { level: null, say: null, card: null };
-
+      const decision = evaluateToolCall(toolCall);
       addToolCallRow(fc, decision);
       addLog(`Tool call: ${fc.name} ${JSON.stringify(fc.args || {})}`);
+      return { fc, decision };
+    });
 
-      if (decision && decision.say) {
+    const correctedKeys = new Set();
+    for (const { decision } of evaluated) {
+      if (decision && decision.level === "corrected" && decision.card && decision.card.key) {
+        correctedKeys.add(decision.card.key);
+        cancelWhisperForKey(decision.card.key);
+      }
+    }
+
+    const functionResponses = evaluated.map(({ fc, decision }) => {
+      const key = (decision && decision.card && decision.card.key) || "";
+      const shouldWhisper =
+        !isMuted() &&
+        decision &&
+        decision.level === "stop" &&
+        Boolean(decision.say) &&
+        !correctedKeys.has(key);
+
+      if (shouldWhisper) {
         // SPEC §4: Red card and soft tick come at once; voice waits for next pause.
         playSoftTick();
-        showWhisperBanner(decision.say, "Tick played — waiting for you to pause…");
-        enqueueWhisperCapture(decision.say);
+        showWhisperBanner(decision.say, "Tick played — waiting for you to pause…", key);
+        enqueueWhisperCapture(decision.say, key);
         return {
           id: fc.id,
           name: fc.name,
@@ -660,12 +727,12 @@
         addLog(`Model output transcript: ${sc.outputTranscription.text}`);
       }
 
-      // Code-enforced audio gate (§4): collect audio ONLY when rules.js allowed a whisper.
+      // Code-enforced audio gate (§4): collect audio ONLY when rules.js allowed a whisper and not muted.
       const activeSlot = captureQueue[0];
       if (sc.modelTurn && Array.isArray(sc.modelTurn.parts)) {
         for (const part of sc.modelTurn.parts) {
           if (part.inlineData && part.inlineData.data) {
-            if (activeSlot) {
+            if (activeSlot && !isMuted()) {
               activeSlot.chunks.push(base64ToInt16LE(part.inlineData.data));
               activeSlot.gotFirstAudio = true;
             }
@@ -680,12 +747,26 @@
     }
   }
 
+  async function ensureFactsLoaded() {
+    const st = getSharedState();
+    if (Array.isArray(st.facts) && st.facts.length > 0) return;
+    try {
+      const res = await fetch("/api/sample-meeting");
+      if (!res.ok) return;
+      const data = await res.json();
+      st.facts = data.facts || [];
+      st.calendar = data.calendar || { busy: [] };
+    } catch (_) {}
+  }
+
   async function startSession() {
     toggleBtn.disabled = true;
     setStatus("Connecting...");
     addLog("Requesting ephemeral token...");
 
     try {
+      await ensureFactsLoaded();
+
       const res = await fetch("/token", { method: "POST" });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -726,7 +807,6 @@
   function stopSession() {
     setupReady = false;
     clearWhisperQueues();
-    ruleState = createRuleState();
     if (ws) {
       const socket = ws;
       ws = null;
@@ -773,4 +853,8 @@
       startSession();
     }
   });
+
+  window.PssstAudio = {
+    stop: stopSession,
+  };
 })();

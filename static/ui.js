@@ -94,6 +94,7 @@
     muteBtn.setAttribute("aria-pressed", String(state.muted));
     muteBtn.textContent = state.muted ? "🔇 Muted (cards only)" : "🔊 Whisper on";
     muteBtn.classList.toggle("muted-on", state.muted);
+    window.dispatchEvent(new CustomEvent("pssst:mute-change", { detail: { muted: state.muted } }));
   }
 
   function escapeHtml(str) {
@@ -228,6 +229,9 @@
   }
 
   async function endCallAndOpenRecap() {
+    if (window.PssstAudio && typeof window.PssstAudio.stop === "function") {
+      window.PssstAudio.stop();
+    }
     if (endCallBtn) endCallBtn.disabled = true;
     if (recapStatusEl) recapStatusEl.textContent = 'Building "Who owes what"…';
     try {
