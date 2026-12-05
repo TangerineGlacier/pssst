@@ -200,6 +200,8 @@
   let mixBus = null;
   let mixWorkletNode = null;
   let setupReady = false;
+  let sentInstruction = null; // what the live model was last told; null while a connection is opening
+  let refreshingModel = false;
   let transcriptText = "";
   let hasToolCalls = false;
 
@@ -1002,6 +1004,7 @@
   }
 
   function sendSetup() {
+    const instruction = buildSystemInstruction();
     const setupMsg = {
       setup: {
         model: MODEL_ID,
@@ -1009,7 +1012,7 @@
           responseModalities: ["AUDIO"],
         },
         systemInstruction: {
-          parts: [{ text: buildSystemInstruction() }],
+          parts: [{ text: instruction }],
         },
         tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
         realtimeInputConfig: {
@@ -1023,6 +1026,7 @@
       },
     };
     ws.send(JSON.stringify(setupMsg));
+    sentInstruction = instruction;
     addLog(`Sent Gemini 4 Live setup (${(getSharedState().facts || []).length} facts, mode=${getSharedState().mode})`);
   }
 
@@ -1162,41 +1166,96 @@
     } catch (_) {}
   }
 
+  // Files attached to the meeting may still be going through Gemini. Wait for them, so the
+  // session does not start on the sample deck's numbers. Capped so a stuck file can't block the call.
+  async function waitForKnowledge(timeoutMs = 60000) {
+    const ui = window.PssstUI;
+    if (!ui || typeof ui.isKnowledgeLoading !== "function") return;
+    const deadline = Date.now() + timeoutMs;
+    while (ui.isKnowledgeLoading() && Date.now() < deadline) {
+      setStatus("Reading files...");
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
+
+  async function fetchLiveToken() {
+    const res = await fetch("/token", { method: "POST" });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.detail || `Token endpoint returned ${res.status}`);
+    }
+    return (await res.json()).token;
+  }
+
+  // Each handler ignores a socket that is no longer the current one, so swapping in a new
+  // connection (refreshModelFacts) does not stop the session.
+  function openModelSocket(token) {
+    const socket = new WebSocket(`${WS_BASE}?access_token=${encodeURIComponent(token)}`);
+    ws = socket;
+    setupReady = false;
+    sentInstruction = null;
+    socket.onopen = () => {
+      if (ws !== socket) return;
+      addLog("WebSocket connected");
+      sendSetup();
+    };
+    socket.onmessage = (event) => {
+      if (ws === socket) handleWsMessage(event);
+    };
+    socket.onerror = () => {
+      if (ws !== socket) return;
+      setStatus("Error", "err");
+      addLog("WebSocket error (check console / network)");
+      showStartError("lost connection to Gemini Live. Try Start again.");
+    };
+    socket.onclose = (ev) => {
+      addLog(`WebSocket closed (code=${ev.code}, reason=${ev.reason || "none"})`);
+      if (ws === socket) stopSession();
+    };
+  }
+
+  // The model only learns the facts from its setup message, and a connection takes one setup.
+  // So when the documents change mid-call, open a fresh connection and drop the old one.
+  // The mic keeps running; the model forgets what was said before the switch.
+  async function refreshModelFacts() {
+    const old = ws;
+    if (!old || refreshingModel || sentInstruction === null) return;
+    const ui = window.PssstUI;
+    if (ui && typeof ui.isKnowledgeLoading === "function" && ui.isKnowledgeLoading()) return;
+    if (buildSystemInstruction() === sentInstruction) return;
+    refreshingModel = true;
+    try {
+      addLog("Documents changed, reconnecting Gemini 4 Live with the new facts");
+      const token = await fetchLiveToken();
+      if (ws !== old) return; // stopped while fetching the token
+      clearWhisperQueues();
+      openModelSocket(token);
+      old.close();
+      setStatus("Updating facts...");
+    } catch (err) {
+      addLog(`Could not refresh facts, keeping the current session: ${err && err.message ? err.message : err}`);
+    } finally {
+      refreshingModel = false;
+    }
+  }
+  window.addEventListener("pssst:facts-changed", refreshModelFacts);
+
   async function startSession() {
     toggleBtn.disabled = true;
     setStatus("Connecting...");
-    addLog("Requesting ephemeral token...");
 
     try {
+      await waitForKnowledge();
+      setStatus("Connecting...");
       await ensureFactsLoaded();
 
-      const res = await fetch("/token", { method: "POST" });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.detail || `Token endpoint returned ${res.status}`);
-      }
-      const { token } = await res.json();
+      addLog("Requesting ephemeral token...");
+      const token = await fetchLiveToken();
       addLog("Ephemeral token received");
 
       await startMic();
 
-      const wsUrl = `${WS_BASE}?access_token=${encodeURIComponent(token)}`;
-      ws = new WebSocket(wsUrl);
-
-      ws.onopen = () => {
-        addLog("WebSocket connected");
-        sendSetup();
-      };
-      ws.onmessage = handleWsMessage;
-      ws.onerror = () => {
-        setStatus("Error", "err");
-        addLog("WebSocket error (check console / network)");
-        showStartError("lost connection to Gemini Live. Try Start again.");
-      };
-      ws.onclose = (ev) => {
-        addLog(`WebSocket closed (code=${ev.code}, reason=${ev.reason || "none"})`);
-        stopSession();
-      };
+      openModelSocket(token);
 
       if (fallbackEl) {
         fallbackEl.remove();

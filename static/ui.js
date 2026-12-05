@@ -546,6 +546,16 @@
     factsSourceNote = ready.length
       ? `${ready.length} doc${ready.length === 1 ? "" : "s"} in knowledge base`
       : "";
+    announceFacts();
+  }
+
+  // app.js listens for this so a live session can hand the model the new facts.
+  function announceFacts() {
+    window.dispatchEvent(new CustomEvent("pssst:facts-changed"));
+  }
+
+  function isKnowledgeLoading() {
+    return sourcesFor(activeMeeting ? activeMeeting.id : null).some((src) => src.status === "loading");
   }
 
   function sourceStatusText(src) {
@@ -662,6 +672,7 @@
     factsSourceNote = "";
     knowledgeSources.clear();
     state.facts = sampleFactsBackup.slice();
+    announceFacts();
     state.calendar = sampleCalendarBackup;
     state.flagged = {};
     meetings = SAMPLE_MEETINGS.slice();
@@ -843,6 +854,7 @@
     applyDriveFacts,
     upsertKnowledgeSource,
     hasKnowledgeSource,
+    isKnowledgeLoading,
     setActiveMeetingById,
     getMeetings: () => meetings.slice(),
     restoreSampleCalendar,
