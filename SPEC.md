@@ -35,7 +35,7 @@ Live that are easy to get wrong: read it before writing any code.
 | **No upload step:** a sample "Today's meetings" list where the meeting's attached deck is already read. A file can be dropped in at any time | 3. "Tell it a fact" box | Chat pane that fetches files |
 | **Every whisper and card names its source** (§4) | 4. Editable brief: the user can rewrite the mode's note in a text box | A chair that speaks to the whole room |
 | "Try to lie to it": works alone with just a mic and the sample meeting | 5. Only if well ahead: screen watching, or an agent-made attachment (§7) | Chrome extension, Zoom, Teams, a database |
-| Receipts: every card shows the page and the quote | | Discussion summaries, transcripts |
+| Receipts: every card shows the page and the quote | 6. Google Meet Side Panel Add-on (§10) — only after `T4` and core demo on Cloud Run | Discussion summaries, transcripts |
 | "Who owes what" page when the call ends | | |
 | Deployed on Cloud Run | | |
 
@@ -329,3 +329,54 @@ Checked on 4 Dec 2026 with the `google-genai` Python SDK 3.7.0:
 8. **The SDK already retries on its own** (15–20 seconds per call). No outer retry loop.
 9. **The mic needs `https://` or `http://localhost`.** Cloud Run gives https. Locally,
    open `localhost`, not `0.0.0.0`.
+
+## 10. Stretch: Google Meet Side Panel Add-on
+
+**Goal:** allow PSSST's existing Cloud Run web page to open inside Google Meet's
+right-hand **Side Panel** as an official Google Meet Add-on, **without breaking** the
+standalone web tab (which judges open directly).
+
+- **When to build:** stretch / optional — do **not** start before `T4` (12:00 join) passes
+  and the core demo works on Cloud Run.
+- **Timebox:** 20 minutes max. Run the Audio Feasibility Spike first; if Meet's side-panel
+  iframe blocks mic capture, stop immediately and use the fallback (Google Meet on the
+  left, PSSST standalone tab in a narrow window on the right).
+
+### Code changes (non-breaking)
+
+1. Load the Meet Add-ons SDK in `index.html`:
+   `<script src="https://www.gstatic.com/meetjs/addons/1.1.0/meet.addons.js"></script>`
+2. On page load, run only when `window.meet` exists and the URL has `meet_sdk` (skip in
+   standalone tab mode): call `window.meet.addon.createAddonSession({ cloudProjectNumber })`
+   (project number from config/env) and `await session.createSidePanelClient()` so Meet
+   dismisses its loading spinner.
+3. Keep the layout usable at Meet's narrow side-panel width (~320–360px): stacked cards,
+   mute button visible, no horizontal overflow.
+4. Send `Permissions-Policy: microphone=(self)` on the FastAPI response serving
+   `index.html`, then redeploy to Cloud Run.
+
+### Google Cloud Console setup (human)
+
+In the same Cloud Run GCP project:
+1. Note the **Project Number** and pass it into app config.
+2. Enable **Google Workspace Marketplace SDK**.
+3. Configure **OAuth consent screen**: External, Testing, add both teammates' Gmail
+   addresses as Test users.
+4. Under **Google Workspace Marketplace SDK → App Configuration**: enable **Google Meet
+   Add-on** and set **Side Panel URL** to the live Cloud Run `https://...` URL.
+5. Install as a private **test deployment** on your Google account.
+
+### Audio feasibility spike (run first once loaded in Meet)
+
+1. Join a Meet call → **Activities** → open **PSSST** → confirm it loads past Meet's spinner.
+2. Click Start and test `getUserMedia({ audio: true })` (mic) and `getDisplayMedia` (tab audio).
+3. **Decision gate:** if mic works (even if tab audio is blocked), keep it for single-mic
+   demo inside Meet; if mic is blocked by Meet's iframe, abort and use side-by-side windows.
+
+### Done when
+
+- PSSST opens inside Google Meet's side panel on the live Cloud Run URL, hears your mic,
+  and triggers a whisper + card on a wrong number.
+- Opening the same Cloud Run URL in a normal standalone tab still works identically for
+  judges.
+
