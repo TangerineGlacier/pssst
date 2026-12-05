@@ -317,6 +317,7 @@ def _deterministic_recap(payload: dict[str, Any]) -> dict[str, Any]:
                     "next_free": c.get("next_free") or "",
                     "source": c.get("source") or "Your calendar",
                     "quote": c.get("quote") or "",
+                    "resolved": bool(c.get("corrected")),
                 }
             )
 
@@ -421,11 +422,17 @@ def _render_recap_html(recap_id: str, data: dict[str, Any]) -> str:
         quote = esc(str(t.get("quote") or ""))
         cal_url = esc(str(t.get("calendar_url") or "#"))
         clash_html = (
-            f'<div class="clash-note">Clash noted: {clash}'
-            + (f" · Next free: {next_free}" if next_free else "")
+            f'<div class="ok-note">Deconflicted during call'
+            + (f" ({clash})" if clash else "")
             + "</div>"
-            if clash
-            else '<div class="ok-note">Calendar clear</div>'
+            if t.get("resolved")
+            else (
+                f'<div class="clash-note">Clash noted: {clash}'
+                + (f" · Next free: {next_free}" if next_free else "")
+                + "</div>"
+                if clash
+                else '<div class="ok-note">Calendar clear</div>'
+            )
         )
         time_blocks.append(
             f"""<article class="receipt-card">

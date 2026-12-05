@@ -888,6 +888,13 @@
     }
   });
 
+  // Cancel any held whisper when user taps Deconflicted / Resolved / Fix later on a card.
+  window.addEventListener("pssst:flag-resolved", (ev) => {
+    if (ev.detail && ev.detail.key) {
+      cancelWhisperForKey(ev.detail.key, ev.detail.headline);
+    }
+  });
+
   async function startMic() {
     micStream = await navigator.mediaDevices.getUserMedia({
       audio: {

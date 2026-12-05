@@ -293,6 +293,7 @@
     .flag-card.lvl-stop { border-left-color: var(--destructive); }
     .flag-card.lvl-check { border-left-color: var(--warning); }
     .flag-card.lvl-corrected { border-left-color: var(--success); }
+    .flag-card.lvl-deferred { border-left-color: var(--info); }
     .flag-card.lvl-note { border-left-color: var(--foreground); }
     .flag-card.silenced { opacity: 0.45; }
 
@@ -302,6 +303,7 @@
     .lvl-stop .flag-badge { background: var(--destructive-bg); border-color: var(--destructive-border); color: var(--destructive-fg); }
     .lvl-check .flag-badge { background: var(--warning-bg); border-color: var(--warning-border); color: var(--warning-fg); }
     .lvl-corrected .flag-badge { background: var(--success-bg); border-color: var(--success-border); color: var(--success-fg); }
+    .lvl-deferred .flag-badge { background: var(--info-bg); border-color: var(--info-border); color: var(--info-fg); }
     .lvl-note .flag-badge { background: var(--muted); color: var(--foreground); }
     .flag-source { background: var(--muted); border-color: transparent; }
 
@@ -315,6 +317,30 @@
 
     .flag-headline { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
     .flag-quote { font-size: 12.5px; color: var(--muted-foreground); }
+    .flag-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
+    .flag-action-btn {
+      height: 25px; padding: 0 8px; font-size: 11.5px; font-weight: 500;
+      border-radius: 6px; border: 1px solid var(--border);
+      background: var(--background); color: var(--muted-foreground);
+    }
+    .flag-action-btn:hover:not(:disabled) { background: var(--accent); color: var(--foreground); }
+    .flag-action-btn[aria-pressed="true"] {
+      background: var(--muted); border-color: var(--ring); color: var(--foreground); font-weight: 600;
+    }
+    .flag-action-btn.resolve[aria-pressed="true"],
+    .flag-action-btn.resolve:hover:not(:disabled) {
+      background: var(--success-bg); border-color: var(--success-border); color: var(--success-fg);
+    }
+    .flag-action-btn.defer[aria-pressed="true"],
+    .flag-action-btn.defer:hover:not(:disabled) {
+      background: var(--info-bg); border-color: var(--info-border); color: var(--info-fg);
+    }
+    .flag-action-btn .icon { width: 12px; height: 12px; }
+    .flag-deferred-note {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11.5px; font-weight: 500; color: var(--info-fg); margin-top: 2px;
+    }
+    .flag-deferred-note .icon { width: 12px; height: 12px; }
 
     .empty { color: var(--muted-foreground); font-size: 12.5px; }
     #cardsList > .empty {

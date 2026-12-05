@@ -159,11 +159,128 @@
       .replace(/"/g, "&quot;");
   }
 
-  function levelBadgeLabel(level) {
+  function getFlagStatus(card) {
+    if (card.deferred) return "deferred";
+    if (card.level === "corrected") return "resolved";
+    return "open";
+  }
+
+  function levelBadgeLabel(cardOrLevel) {
+    const level = typeof cardOrLevel === "string" ? cardOrLevel : cardOrLevel.level;
+    const isTime = typeof cardOrLevel === "object" && cardOrLevel && cardOrLevel.type === "time";
+    const isDeferred = typeof cardOrLevel === "object" && cardOrLevel && Boolean(cardOrLevel.deferred);
+    if (isDeferred) return icon("clock") + "Fix later";
     if (level === "stop") return icon("octagon-alert") + "Stop";
     if (level === "check") return icon("triangle-alert") + "Check";
-    if (level === "corrected") return icon("circle-check") + "Corrected";
+    if (level === "corrected") return icon("circle-check") + (isTime ? "Deconflicted" : "Resolved");
     return icon("notebook-pen") + "Note";
+  }
+
+  function removeFollowupPromise(cardKey) {
+    const promiseKey = `followup::${cardKey}`;
+    cardsMap.delete(promiseKey);
+    if (Array.isArray(state.promises)) {
+      state.promises = state.promises.filter((p) => p.id !== promiseKey);
+    }
+  }
+
+  function upsertFollowupPromise(existing) {
+    const promiseKey = `followup::${existing.key}`;
+    if (cardsMap.has(promiseKey)) return;
+
+    let action = "";
+    if (existing.type === "time") {
+      const clashTitle = (existing.clash && existing.clash.title) || existing.bannerTitle || "calendar clash";
+      action = `Reschedule meeting — clashed with ${clashTitle}` + (existing.next_free ? ` (next free ${existing.next_free})` : "");
+    } else if (existing.type === "number") {
+      const label = existing.metric
+        ? `${existing.metric}${existing.period ? " (" + existing.period + ")" : ""}`
+        : "number";
+      action = `Clarify ${label} — ${existing.originalHeadline || existing.headline || "check deck"}`;
+    } else {
+      action = `Follow up: ${existing.originalHeadline || existing.headline || "flagged item"}`;
+    }
+
+    const promiseRecord = {
+      id: promiseKey,
+      owner: "you",
+      action,
+      what: action,
+      due: "After call",
+      by_when: "After call",
+      start: existing.start || "",
+      quote: existing.quote || "",
+    };
+    if (!Array.isArray(state.promises)) state.promises = [];
+    state.promises.push(promiseRecord);
+    cardsMap.set(promiseKey, {
+      id: promiseKey,
+      key: promiseKey,
+      level: "note",
+      type: "promise",
+      headline: `You: ${action}`,
+      source: "Fix later",
+      quote: existing.quote || "",
+      promise: promiseRecord,
+      _ts: Date.now(),
+    });
+  }
+
+  function setFlagStatus(card, nextStatus) {
+    const existing = cardsMap.get(card.key);
+    if (!existing || existing.level === "note") return;
+    if (!existing.baseLevel) {
+      existing.baseLevel = existing.level === "corrected" ? "stop" : existing.level;
+    }
+    if (!existing.originalHeadline) {
+      existing.originalHeadline = existing.headline || "";
+    }
+
+    if (nextStatus === "open") {
+      existing.level = existing.baseLevel;
+      existing.corrected = false;
+      existing.deferred = false;
+      existing.headline = existing.originalHeadline;
+      delete state.silenced[card.key];
+      removeFollowupPromise(card.key);
+    } else if (nextStatus === "resolved") {
+      existing.level = "corrected";
+      existing.corrected = true;
+      existing.deferred = false;
+      delete state.silenced[card.key];
+      removeFollowupPromise(card.key);
+      if (state.openTimeClash && state.openTimeClash.key === card.key) {
+        state.openTimeClash = null;
+      }
+      window.dispatchEvent(
+        new CustomEvent("pssst:flag-resolved", {
+          detail: {
+            key: card.key,
+            headline: card.type === "time" ? "Deconflicted" : "Resolved",
+          },
+        })
+      );
+    } else if (nextStatus === "deferred") {
+      existing.level = existing.baseLevel;
+      existing.corrected = false;
+      existing.deferred = true;
+      existing.headline = existing.originalHeadline;
+      delete state.silenced[card.key];
+      if (state.openTimeClash && state.openTimeClash.key === card.key) {
+        state.openTimeClash = null;
+      }
+      upsertFollowupPromise(existing);
+      window.dispatchEvent(
+        new CustomEvent("pssst:flag-resolved", {
+          detail: { key: card.key, headline: "Saved to Fix later" },
+        })
+      );
+    }
+
+    existing._ts = Date.now();
+    cardsMap.set(card.key, existing);
+    state.cards = Array.from(cardsMap.values());
+    renderCards();
   }
 
   const promisesContainerEl = document.getElementById("promisesList");
@@ -179,31 +296,56 @@
   function buildCard(card) {
     const el = document.createElement("article");
     const silenced = Boolean(state.silenced[card.key]);
-    el.className = `flag-card lvl-${card.level}` + (silenced ? " silenced" : "");
+    const visualLevel = card.deferred ? "deferred" : card.level;
+    el.className = `flag-card lvl-${visualLevel}` + (silenced ? " silenced" : "");
     el.dataset.key = card.key;
 
     const receiptLink = card.page
       ? `<a class="receipt-link" href="/demo/deck.html" target="_blank" rel="noopener">${icon("file-text")}Page ${escapeHtml(card.page)}</a>`
       : "";
 
+    const isFlag = card.level !== "note";
+    const status = getFlagStatus(card);
+    const resolveLabel = card.type === "time" ? "Deconflicted" : "Resolved";
+    const actionsHtml = isFlag
+      ? `<div class="flag-actions" role="group" aria-label="Flag status">
+           <button type="button" class="flag-action-btn open" data-status="open" aria-pressed="${status === "open"}">${icon("circle-dot")}<span>Open</span></button>
+           <button type="button" class="flag-action-btn resolve" data-status="resolved" aria-pressed="${status === "resolved"}">${icon("check")}<span>${resolveLabel}</span></button>
+           <button type="button" class="flag-action-btn defer" data-status="deferred" aria-pressed="${status === "deferred"}">${icon("clock")}<span>Fix later</span></button>
+         </div>`
+        + (card.deferred
+          ? `<div class="flag-deferred-note">${icon("clock")}<span>In Promises for after-call follow-up</span></div>`
+          : "")
+      : "";
+
+    const bellTitle = silenced ? "Unsilence this flag" : "Silence this for the rest of the meeting";
     el.innerHTML = `
       <div class="flag-top">
-        <span class="flag-badge">${levelBadgeLabel(card.level)}</span>
+        <span class="flag-badge">${levelBadgeLabel(card)}</span>
         <span class="flag-source">${escapeHtml(card.source || "Your deck")}</span>
         ${receiptLink}
-        <button type="button" class="thumb-btn" title="Silence this for the rest of the meeting" aria-label="Silence this">${icon("bell-off")}</button>
+        <button type="button" class="thumb-btn" aria-pressed="${silenced}" title="${bellTitle}" aria-label="${bellTitle}">${icon(silenced ? "bell" : "bell-off")}</button>
       </div>
       <div class="flag-headline">${escapeHtml(card.headline || "")}</div>
       ${card.quote ? `<div class="flag-quote">"${escapeHtml(card.quote)}"</div>` : ""}
       ${card.calendar ? calendarActionHtml(card) : ""}
+      ${actionsHtml}
     `;
 
     const calBtn = el.querySelector(".cal-btn[data-action='add']");
     if (calBtn) calBtn.addEventListener("click", () => addToCalendar(card));
 
     el.querySelector(".thumb-btn").addEventListener("click", () => {
-      state.silenced[card.key] = true;
+      if (state.silenced[card.key]) {
+        delete state.silenced[card.key];
+      } else {
+        state.silenced[card.key] = true;
+      }
       renderCards();
+    });
+
+    el.querySelectorAll("[data-status]").forEach((btn) => {
+      btn.addEventListener("click", () => setFlagStatus(card, btn.dataset.status));
     });
     return el;
   }
@@ -269,11 +411,18 @@
   }
 
   function renderCards() {
-    // Pin red Stop cards to the top, then newest first
-    const priority = { stop: 0, check: 1, corrected: 2, note: 3 };
+    // Pin open red Stop / amber Check cards to the top, then deferred, then resolved.
+    const rank = (c) => {
+      if (c.level === "note") return 4;
+      if (c.deferred) return 2;
+      if (c.level === "stop") return 0;
+      if (c.level === "check") return 1;
+      if (c.level === "corrected") return 3;
+      return 9;
+    };
     const items = Array.from(cardsMap.values()).sort((a, b) => {
-      const pa = priority[a.level] ?? 9;
-      const pb = priority[b.level] ?? 9;
+      const pa = rank(a);
+      const pb = rank(b);
       if (pa !== pb) return pa - pb;
       return (b._ts || 0) - (a._ts || 0);
     });
@@ -293,7 +442,7 @@
       "No promises yet. Commitments like \"I'll send it by Tuesday\" land here."
     );
 
-    const activeFlags = flags.filter((c) => !state.silenced[c.key] && c.level !== "corrected").length;
+    const activeFlags = flags.filter((c) => !state.silenced[c.key] && !c.deferred && c.level !== "corrected").length;
     setCount(flagsCountEl, activeFlags);
     setCount(promisesCountEl, promises.length);
   }
@@ -325,14 +474,25 @@
 
   function handleDecision(decision, toolCall) {
     if (!decision || decision.level === "none" || !decision.card) return decision;
-    const card = Object.assign({ _ts: Date.now() }, decision.card);
+    const card = Object.assign(
+      {
+        _ts: Date.now(),
+        baseLevel: decision.card.level === "corrected" ? "stop" : decision.card.level,
+        originalHeadline: decision.card.headline || "",
+      },
+      decision.card
+    );
 
     if (decision.level === "corrected" && cardsMap.has(card.key)) {
       const existing = cardsMap.get(card.key);
+      if (!existing.baseLevel) existing.baseLevel = existing.level === "corrected" ? "stop" : existing.level;
+      if (!existing.originalHeadline) existing.originalHeadline = existing.headline || "";
       existing.level = "corrected";
       existing.corrected = true;
+      existing.deferred = false;
       existing.headline = card.headline;
       existing._ts = Date.now();
+      removeFollowupPromise(card.key);
       cardsMap.set(card.key, existing);
     } else {
       cardsMap.set(card.key, card);
