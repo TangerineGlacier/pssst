@@ -857,4 +857,28 @@
   window.PssstAudio = {
     stop: stopSession,
   };
+
+  // SPEC §10: Non-breaking Google Meet Side Panel Add-on initialization.
+  // Skips completely in standalone tab mode (no meet_sdk query param).
+  async function initMeetAddon() {
+    const params = new URLSearchParams(window.location.search);
+    if (!window.meet || !params.has("meet_sdk")) return;
+    try {
+      const res = await fetch("/config");
+      const cfg = res.ok ? await res.json() : {};
+      if (!cfg.cloud_project_number) {
+        addLog("Meet add-on: CLOUD_PROJECT_NUMBER is not configured in /config");
+        return;
+      }
+      const session = await window.meet.addon.createAddonSession({
+        cloudProjectNumber: cfg.cloud_project_number,
+      });
+      await session.createSidePanelClient();
+      addLog("Meet add-on side panel client initialized");
+    } catch (err) {
+      addLog(`Meet add-on init error: ${err.message}`);
+    }
+  }
+
+  initMeetAddon();
 })();

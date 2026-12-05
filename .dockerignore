@@ -1,12 +1,14 @@
 # Version control & local docs
 .git
 .gitignore
-*.pdf
+Cloud Run Deployment*.pdf
 README.md
 AGENTS.md
 CLAUDE.md
 GEMINI.md
 docs/
+sprint-plan/
+tests/
 
 # Secrets & credentials
 .env

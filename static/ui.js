@@ -33,11 +33,15 @@
 
   const rules = window.PssstRules;
   const state = rules.createInitialState({ mode: "standard", muted: false });
-  let activeMeeting = SAMPLE_MEETINGS[0];
+  let meetings = SAMPLE_MEETINGS.slice();
+  let activeMeeting = meetings[0];
+  let sampleCalendarBackup = { busy: [] };
+  let calendarLabel = "Sample calendar";
   let cardsMap = new Map();
 
   // DOM refs
   const meetingListEl = document.getElementById("meetingList");
+  const calendarSourceTagEl = document.getElementById("calendarSourceTag");
   const factsStatusEl = document.getElementById("factsStatus");
   const modeBtns = document.querySelectorAll("[data-mode]");
   const modeBriefEl = document.getElementById("modeBrief");
@@ -48,23 +52,38 @@
   const endCallBtn = document.getElementById("endCallBtn");
   const recapStatusEl = document.getElementById("recapStatus");
 
+  function refreshFactsStatus(extraNote) {
+    if (!factsStatusEl) return;
+    const busyCount = (state.calendar && Array.isArray(state.calendar.busy)) ? state.calendar.busy.length : 0;
+    const calText = `${busyCount} busy blocks from ${calendarLabel}`;
+    factsStatusEl.textContent = extraNote
+      ? `${state.facts.length} facts ready (${extraNote}) · ${calText}`
+      : `${state.facts.length} facts ready · ${calText}`;
+  }
+
   function renderMeetings() {
     if (!meetingListEl) return;
     meetingListEl.innerHTML = "";
-    SAMPLE_MEETINGS.forEach((m) => {
+    if (!meetings.length) {
+      meetingListEl.innerHTML =
+        '<div class="empty">No meetings on your calendar today. Upcoming 14-day busy blocks are still active for clash checks.</div>';
+      return;
+    }
+    meetings.forEach((m) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "meeting-item" + (m.id === activeMeeting.id ? " active" : "");
+      btn.className = "meeting-item" + (activeMeeting && m.id === activeMeeting.id ? " active" : "");
+      const attachBadge = m.hasAttachments ? " 📎" : "";
       btn.innerHTML = `
         <div class="meeting-top">
-          <strong>${escapeHtml(m.title)}</strong>
+          <strong>${escapeHtml(m.title)}${attachBadge}</strong>
           <span class="meeting-time">${escapeHtml(m.time)}</span>
         </div>
-        <div class="meeting-sub">${escapeHtml(m.with)} · ${escapeHtml(m.deckLabel)}</div>
+        <div class="meeting-sub">${escapeHtml(m.with || "")}${m.deckLabel ? " · " + escapeHtml(m.deckLabel) : ""}</div>
       `;
       btn.addEventListener("click", () => {
         activeMeeting = m;
-        setMode(m.defaultMode);
+        if (m.defaultMode) setMode(m.defaultMode);
         renderMeetings();
       });
       meetingListEl.appendChild(btn);
@@ -193,15 +212,42 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       state.facts = data.facts || [];
-      state.calendar = data.calendar || { busy: [] };
-      if (factsStatusEl) {
-        factsStatusEl.textContent = `${state.facts.length} facts ready · ${(state.calendar.busy || []).length} calendar blocks loaded`;
+      sampleCalendarBackup = data.calendar || { busy: [] };
+      if (calendarLabel === "Sample calendar") {
+        state.calendar = sampleCalendarBackup;
       }
+      refreshFactsStatus();
     } catch (err) {
       if (factsStatusEl) {
         factsStatusEl.textContent = `Could not load sample facts (${err.message})`;
       }
     }
+  }
+
+  function applyRealCalendar(todayMeetings, busyBlocks) {
+    calendarLabel = "Your calendar";
+    state.calendar = { busy: busyBlocks || [] };
+    meetings = Array.isArray(todayMeetings) ? todayMeetings : [];
+    activeMeeting = meetings[0] || SAMPLE_MEETINGS[0];
+    if (calendarSourceTagEl) {
+      calendarSourceTagEl.textContent = "Your calendar";
+      calendarSourceTagEl.classList.add("live-cal");
+    }
+    renderMeetings();
+    refreshFactsStatus();
+  }
+
+  function restoreSampleCalendar() {
+    calendarLabel = "Sample calendar";
+    state.calendar = sampleCalendarBackup;
+    meetings = SAMPLE_MEETINGS.slice();
+    activeMeeting = meetings[0];
+    if (calendarSourceTagEl) {
+      calendarSourceTagEl.textContent = "Sample calendar";
+      calendarSourceTagEl.classList.remove("live-cal");
+    }
+    renderMeetings();
+    refreshFactsStatus();
   }
 
   async function uploadExtraDeck(file) {
@@ -351,12 +397,16 @@
     });
   });
 
-  // Expose clean integration API for app.js (T4 join at 12:00)
+  // Expose clean integration API for app.js and google.js
   window.PssstUI = {
     state,
     runToolCall,
     handleDecision,
     setMode,
+    applyRealCalendar,
+    restoreSampleCalendar,
+    refreshFactsStatus,
+    renderMeetings,
     getState: () => state,
     getActiveMeeting: () => activeMeeting,
   };

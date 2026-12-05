@@ -162,6 +162,31 @@
       border: 1px solid #334155;
       text-transform: uppercase;
     }
+    .sample-tag.live-cal {
+      background: #052e16;
+      color: #86efac;
+      border-color: #166534;
+    }
+    .google-auth-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .google-auth-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    button.google-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      padding: 6px 11px;
+      font-size: 12px;
+    }
+    button.google-btn:hover { background: #334155; }
+    .hidden { display: none !important; }
     #cardsList { display: grid; gap: 10px; }
     .flag-card {
       background: #0b1220;
@@ -350,8 +375,15 @@
     <div class="panel">
       <h2>
         <span>Today's Meetings</span>
-        <span class="sample-tag">Sample calendar</span>
+        <span id="calendarSourceTag" class="sample-tag">Sample calendar</span>
       </h2>
+      <div id="googleAuthBar" class="google-auth-bar">
+        <span id="googleAuthStatus">Signed out · using Sample calendar</span>
+        <div class="google-auth-actions">
+          <button id="googleSignInBtn" type="button" class="google-btn">Sign in with Google</button>
+          <button id="googleSignOutBtn" type="button" class="google-btn hidden">Sign out</button>
+        </div>
+      </div>
       <div id="meetingList" class="meeting-list"></div>
       <div id="factsStatus" class="status-line">Loading sample facts…</div>
       <div class="upload-row">
@@ -404,8 +436,11 @@
     </div>
   </div>
 
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://www.gstatic.com/meetjs/addons/1.1.0/meet.addons.js"></script>
   <script src="/static/rules.js"></script>
   <script src="/static/ui.js"></script>
+  <script src="/static/google.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

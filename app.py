@@ -536,6 +536,15 @@ def healthz():
     return {"status": "ok"}
 
 
+@app.get("/config")
+def get_public_config():
+    return {
+        "google_client_id": os.environ.get("GOOGLE_CLIENT_ID", "").strip(),
+        "google_picker_api_key": os.environ.get("GOOGLE_PICKER_API_KEY", "").strip(),
+        "cloud_project_number": os.environ.get("CLOUD_PROJECT_NUMBER", "").strip(),
+    }
+
+
 @app.get("/token")
 @app.post("/token")
 def create_ephemeral_token():
@@ -683,7 +692,10 @@ def view_recap(recap_id: str):
 
 @app.get("/")
 def index():
-    return FileResponse(STATIC_DIR / "index.html")
+    return FileResponse(
+        STATIC_DIR / "index.html",
+        headers={"Permissions-Policy": "microphone=(self)"},
+    )
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")

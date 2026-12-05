@@ -18,6 +18,28 @@ class TestPssstBackend(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json(), {"status": "ok"})
 
+    def test_config_and_permissions_policy(self):
+        idx = self.client.get("/")
+        self.assertEqual(idx.status_code, 200)
+        self.assertEqual(idx.headers.get("permissions-policy"), "microphone=(self)")
+
+        with patch.dict(
+            os.environ,
+            {
+                "GEMINI_API_KEY": "super-secret-never-expose",
+                "GOOGLE_CLIENT_ID": "123.apps.googleusercontent.com",
+                "GOOGLE_PICKER_API_KEY": "AIzaPickerTest",
+                "CLOUD_PROJECT_NUMBER": "9876543210",
+            },
+        ):
+            res = self.client.get("/config")
+            self.assertEqual(res.status_code, 200)
+            body = res.json()
+            self.assertEqual(body["google_client_id"], "123.apps.googleusercontent.com")
+            self.assertEqual(body["google_picker_api_key"], "AIzaPickerTest")
+            self.assertEqual(body["cloud_project_number"], "9876543210")
+            self.assertNotIn("super-secret-never-expose", res.text)
+
     def test_index_and_static_assets(self):
         res = self.client.get("/")
         self.assertEqual(res.status_code, 200)
