@@ -411,6 +411,25 @@ test("B4: log_promise -> Note card; vague promise -> silent", () => {
     state
   );
   assert.equal(r2.level, "none");
+
+  // A5 defense-in-depth: "Let me check." and "Maybe we can look at WhatsApp next year." must stay silent
+  const r3 = decide(
+    {
+      name: "log_promise",
+      args: { owner: "you", action: "check", quote: "Let me check." },
+    },
+    state
+  );
+  assert.equal(r3.level, "none");
+
+  const r4 = decide(
+    {
+      name: "log_promise",
+      args: { owner: "you", action: "look at WhatsApp next year", quote: "Maybe we can look at WhatsApp next year." },
+    },
+    state
+  );
+  assert.equal(r4.level, "none");
 });
 
 test("B4: other person's file, said earlier, and on_screen -> Check card only, never whisper", () => {
