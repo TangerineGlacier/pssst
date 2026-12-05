@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- PSSST mark: Lucide "audio-lines" on a zinc tile, same as the in-app brand mark. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#18181b" stroke="#3f3f46" stroke-width="4"/>
+  <g transform="translate(24 24) scale(3.333)" fill="none" stroke="#fafafa" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>
+  </g>
+</svg>
