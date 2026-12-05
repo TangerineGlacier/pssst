@@ -1,0 +1,29 @@
+# Secrets & credentials
+.env
+.env.*
+!.env.example
+*service-account*.json
+*credentials*.json
+gcp-key*.json
+*.pem
+*.key
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node / JS
+node_modules/
+dist/
+build/
+.next/
+*.log

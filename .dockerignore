@@ -1,0 +1,28 @@
+# Version control & local docs
+.git
+.gitignore
+*.pdf
+README.md
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+docs/
+
+# Secrets & credentials
+.env
+.env.*
+*service-account*.json
+*credentials*.json
+gcp-key*.json
+*.pem
+*.key
+
+# Local caches & dependencies
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+node_modules/
+.DS_Store
+*.log
