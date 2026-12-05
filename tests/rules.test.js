@@ -485,3 +485,33 @@ test("B4: muted state -> say is always null, card still returned", () => {
   assert.equal(rTime.say, null);
   assert.ok(rTime.card);
 });
+
+test("G2: Drive-picked file whisper names the file and page", () => {
+  const state = createInitialState({
+    facts: [
+      {
+        metric: "burn rate",
+        period: "Q3 2026",
+        value: 180,
+        unit: "k",
+        source: "Board Update, p.3",
+        page: 3,
+        owner: "you",
+        kind: "your file",
+      },
+    ],
+    calendar: DEMO_CALENDAR,
+  });
+
+  const res = decide(
+    {
+      name: "check_number",
+      speaker: "you",
+      args: { metric: "burn rate", period: "Q3 2026", value: 100, unit: "k", quote: "Burn rate was 100k" },
+    },
+    state
+  );
+  assert.equal(res.level, "stop");
+  assert.match(res.say, /Board Update, page 3/);
+  assert.equal(res.card.source, "Board Update, p.3");
+});

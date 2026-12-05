@@ -6,10 +6,14 @@
     "https://www.googleapis.com/auth/drive.file",
   ].join(" ");
   const TZ = "Asia/Singapore";
+  const SLIDES_MIME = "application/vnd.google-apps.presentation";
+  const PDF_MIME = "application/pdf";
 
   const authStatusEl = document.getElementById("googleAuthStatus");
   const signInBtn = document.getElementById("googleSignInBtn");
   const signOutBtn = document.getElementById("googleSignOutBtn");
+  const pickFromDriveBtn = document.getElementById("pickFromDriveBtn");
+  const uploadStatusEl = document.getElementById("uploadStatus");
 
   let publicConfig = {
     google_client_id: "",
@@ -18,9 +22,14 @@
   };
   let tokenClient = null;
   let accessToken = null; // Browser memory only — never sent to our server (ADR 0001).
+  let pickerLoaded = false;
 
   function setAuthStatus(text) {
     if (authStatusEl) authStatusEl.textContent = text;
+  }
+
+  function setDriveStatus(text) {
+    if (uploadStatusEl) uploadStatusEl.textContent = text;
   }
 
   function toSgParts(dateObj) {
@@ -127,7 +136,6 @@
         }
       }
 
-      // Today's meetings list (timed events starting today in Asia/Singapore)
       if (isTimed) {
         const startDay = sgDateStr(new Date(ev.start.dateTime));
         if (startDay === todaySg) {
@@ -149,9 +157,123 @@
     return { todayMeetings, busyBlocks };
   }
 
+  function loadPickerApi() {
+    if (pickerLoaded && window.google && window.google.picker) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve, reject) => {
+      if (!window.gapi || typeof window.gapi.load !== "function") {
+        reject(new Error("Google Picker API is still loading — try again in a second."));
+        return;
+      }
+      window.gapi.load("picker", {
+        callback: () => {
+          pickerLoaded = true;
+          resolve();
+        },
+        onerror: () => reject(new Error("Failed to load Google Picker library.")),
+      });
+    });
+  }
+
+  async function ingestDriveFile(doc, targetMeetingId) {
+    const fileId = doc.id;
+    const rawName = String(doc.name || "Drive deck").trim();
+    const cleanName = rawName.replace(/\.pdf$/i, "");
+    const mimeType = doc.mimeType || PDF_MIME;
+
+    setDriveStatus(`Downloading "${rawName}" from Drive…`);
+
+    const downloadUrl =
+      mimeType === SLIDES_MIME
+        ? `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=${encodeURIComponent(PDF_MIME)}`
+        : `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`;
+
+    const dlRes = await fetch(downloadUrl, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!dlRes.ok) {
+      const detail = await dlRes.text().catch(() => "");
+      throw new Error(`Drive download failed (HTTP ${dlRes.status}) ${detail.slice(0, 120)}`);
+    }
+    const pdfBlob = await dlRes.blob();
+
+    setDriveStatus(`Reading "${rawName}" with Gemini 4 Hydrogen…`);
+
+    const pdfFileName = rawName.toLowerCase().endsWith(".pdf") ? rawName : `${rawName}.pdf`;
+    const form = new FormData();
+    form.append("file", new File([pdfBlob], pdfFileName, { type: PDF_MIME }));
+    form.append("owner", "you");
+    form.append("kind", "your file");
+    form.append("source_name", cleanName);
+
+    const factsRes = await fetch("/facts", { method: "POST", body: form });
+    const factsData = await factsRes.json().catch(() => ({}));
+    if (!factsRes.ok) {
+      throw new Error(factsData.detail || `POST /facts returned HTTP ${factsRes.status}`);
+    }
+
+    const facts = Array.isArray(factsData.facts) ? factsData.facts : [];
+    if (window.PssstUI && typeof window.PssstUI.applyDriveFacts === "function") {
+      window.PssstUI.applyDriveFacts(cleanName, facts, targetMeetingId);
+    }
+    setDriveStatus(`${facts.length} facts ready · from Drive (${cleanName}, via ${factsData.model})`);
+  }
+
+  async function openDrivePicker(targetMeetingId) {
+    if (!accessToken) {
+      setDriveStatus("Sign in with Google first to Pick from Drive.");
+      return;
+    }
+    if (!publicConfig.google_picker_api_key || !publicConfig.cloud_project_number) {
+      setDriveStatus("Picker API key or project number is missing from /config.");
+      return;
+    }
+
+    try {
+      setDriveStatus("Opening Google Drive picker…");
+      await loadPickerApi();
+
+      const view = new window.google.picker.DocsView(window.google.picker.ViewId.DOCS)
+        .setMimeTypes(`${PDF_MIME},${SLIDES_MIME}`)
+        .setIncludeFolders(true)
+        .setSelectFolderEnabled(false);
+
+      const picker = new window.google.picker.PickerBuilder()
+        .addView(view)
+        .setOAuthToken(accessToken)
+        .setDeveloperKey(publicConfig.google_picker_api_key)
+        .setAppId(publicConfig.cloud_project_number)
+        .setOrigin(window.location.origin)
+        .setTitle("Pick a PDF or Google Slides deck")
+        .setCallback(async (data) => {
+          if (data.action === window.google.picker.Action.CANCEL) {
+            setDriveStatus("");
+            return;
+          }
+          if (data.action === window.google.picker.Action.PICKED && data.docs && data.docs[0]) {
+            try {
+              await ingestDriveFile(data.docs[0], targetMeetingId);
+            } catch (err) {
+              setDriveStatus(`Pick from Drive failed: ${err.message}`);
+            }
+          }
+        })
+        .build();
+
+      picker.setVisible(true);
+    } catch (err) {
+      setDriveStatus(`Pick from Drive error: ${err.message}`);
+    }
+  }
+
   function paintSignedIn(isSignedIn, note) {
     if (signInBtn) signInBtn.classList.toggle("hidden", isSignedIn);
     if (signOutBtn) signOutBtn.classList.toggle("hidden", !isSignedIn);
+    if (pickFromDriveBtn) {
+      const canPick = isSignedIn && Boolean(publicConfig.google_picker_api_key);
+      pickFromDriveBtn.classList.toggle("hidden", !canPick);
+    }
     setAuthStatus(note);
   }
 
@@ -219,6 +341,7 @@
         window.google.accounts.oauth2.revoke(tok, () => {});
       } catch (_) {}
     }
+    setDriveStatus("");
     if (window.PssstUI && typeof window.PssstUI.restoreSampleCalendar === "function") {
       window.PssstUI.restoreSampleCalendar();
     }
@@ -236,6 +359,7 @@
 
     if (!publicConfig.google_client_id) {
       if (signInBtn) signInBtn.classList.add("hidden");
+      if (pickFromDriveBtn) pickFromDriveBtn.classList.add("hidden");
       setAuthStatus("Using Sample calendar");
       return;
     }
@@ -244,11 +368,15 @@
 
   if (signInBtn) signInBtn.addEventListener("click", handleSignInClick);
   if (signOutBtn) signOutBtn.addEventListener("click", handleSignOutClick);
+  if (pickFromDriveBtn) {
+    pickFromDriveBtn.addEventListener("click", () => openDrivePicker(null));
+  }
 
   window.PssstGoogle = {
     getAccessToken: () => accessToken,
     getConfig: () => publicConfig,
     isSignedIn: () => Boolean(accessToken),
+    openDrivePicker,
   };
 
   initConfig();

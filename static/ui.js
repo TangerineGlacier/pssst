@@ -35,8 +35,10 @@
   const state = rules.createInitialState({ mode: "standard", muted: false });
   let meetings = SAMPLE_MEETINGS.slice();
   let activeMeeting = meetings[0];
+  let sampleFactsBackup = [];
   let sampleCalendarBackup = { busy: [] };
   let calendarLabel = "Sample calendar";
+  let factsSourceNote = "";
   let cardsMap = new Map();
 
   // DOM refs
@@ -54,10 +56,11 @@
 
   function refreshFactsStatus(extraNote) {
     if (!factsStatusEl) return;
+    const note = extraNote !== undefined ? extraNote : factsSourceNote;
     const busyCount = (state.calendar && Array.isArray(state.calendar.busy)) ? state.calendar.busy.length : 0;
     const calText = `${busyCount} busy blocks from ${calendarLabel}`;
-    factsStatusEl.textContent = extraNote
-      ? `${state.facts.length} facts ready (${extraNote}) · ${calText}`
+    factsStatusEl.textContent = note
+      ? `${state.facts.length} facts ready · ${note} · ${calText}`
       : `${state.facts.length} facts ready · ${calText}`;
   }
 
@@ -69,9 +72,11 @@
         '<div class="empty">No meetings on your calendar today. Upcoming 14-day busy blocks are still active for clash checks.</div>';
       return;
     }
+    const isRealCal = calendarLabel === "Your calendar";
     meetings.forEach((m) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
+      const btn = document.createElement("div");
+      btn.setAttribute("role", "button");
+      btn.setAttribute("tabindex", "0");
       btn.className = "meeting-item" + (activeMeeting && m.id === activeMeeting.id ? " active" : "");
       const attachBadge = m.hasAttachments ? " 📎" : "";
       btn.innerHTML = `
@@ -81,6 +86,21 @@
         </div>
         <div class="meeting-sub">${escapeHtml(m.with || "")}${m.deckLabel ? " · " + escapeHtml(m.deckLabel) : ""}</div>
       `;
+      if (isRealCal) {
+        const pickBtn = document.createElement("button");
+        pickBtn.type = "button";
+        pickBtn.className = "meeting-drive-btn";
+        pickBtn.textContent = m.hasAttachments ? "📎 Pick from Drive" : "Pick from Drive";
+        pickBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          activeMeeting = m;
+          renderMeetings();
+          if (window.PssstGoogle && typeof window.PssstGoogle.openDrivePicker === "function") {
+            window.PssstGoogle.openDrivePicker(m.id);
+          }
+        });
+        btn.appendChild(pickBtn);
+      }
       btn.addEventListener("click", () => {
         activeMeeting = m;
         if (m.defaultMode) setMode(m.defaultMode);
@@ -211,8 +231,11 @@
       const res = await fetch("/api/sample-meeting");
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      state.facts = data.facts || [];
+      sampleFactsBackup = data.facts || [];
       sampleCalendarBackup = data.calendar || { busy: [] };
+      if (!factsSourceNote) {
+        state.facts = sampleFactsBackup.slice();
+      }
       if (calendarLabel === "Sample calendar") {
         state.calendar = sampleCalendarBackup;
       }
@@ -237,9 +260,28 @@
     refreshFactsStatus();
   }
 
+  function applyDriveFacts(fileName, newFacts, targetMeetingId) {
+    const facts = Array.isArray(newFacts) ? newFacts : [];
+    state.facts = facts;
+    state.flagged = {};
+    factsSourceNote = `from Drive (${fileName})`;
+
+    const target =
+      (targetMeetingId && meetings.find((m) => m.id === targetMeetingId)) ||
+      activeMeeting;
+    if (target) {
+      target.deckLabel = `${facts.length} facts ready · from Drive`;
+    }
+    renderMeetings();
+    refreshFactsStatus();
+  }
+
   function restoreSampleCalendar() {
     calendarLabel = "Sample calendar";
+    factsSourceNote = "";
+    state.facts = sampleFactsBackup.slice();
     state.calendar = sampleCalendarBackup;
+    state.flagged = {};
     meetings = SAMPLE_MEETINGS.slice();
     activeMeeting = meetings[0];
     if (calendarSourceTagEl) {
@@ -404,6 +446,7 @@
     handleDecision,
     setMode,
     applyRealCalendar,
+    applyDriveFacts,
     restoreSampleCalendar,
     refreshFactsStatus,
     renderMeetings,

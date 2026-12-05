@@ -61,7 +61,7 @@
     /\b(let me check|maybe we can|maybe i can|we could|could we|someone should|somebody should)\b/i;
 
   const NUMBER_WORD_RE =
-    /\b(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)\b/i;
+    /(?:\d|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)\b)/i;
 
   const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/;
 
@@ -504,14 +504,21 @@
       headline = sourceLabel + ": " + displayVal;
     } else if (sourceKind === "typed") {
       headline = "You noted " + displayVal + ".";
-    } else {
+    } else if (/^your deck\b/i.test(sourceLabel)) {
       headline = "Your deck says " + displayVal + ".";
+    } else {
+      headline = sourceLabel + " says " + displayVal + ".";
     }
 
-    const whisper =
-      sourceKind === "typed"
-        ? "You noted " + spokenVal + "."
-        : "Your deck says " + spokenVal + ".";
+    let whisper;
+    if (sourceKind === "typed") {
+      whisper = "You noted " + spokenVal + ".";
+    } else if (/^your deck\b/i.test(sourceLabel)) {
+      whisper = "Your deck says " + spokenVal + ".";
+    } else {
+      const spokenSource = sourceLabel.replace(/,\s*p\.(\d+)/i, ", page $1");
+      whisper = spokenSource + " says " + spokenVal + ".";
+    }
 
     const say = isStop && !state.muted ? whisper : null;
 
