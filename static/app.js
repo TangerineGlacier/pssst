@@ -132,11 +132,11 @@
       `You are PSSST, a silent helper listening to a live meeting. Nobody is talking to you. Never answer, greet or comment. Today is ${today}.`,
       "The user's documents contain these facts:",
       ...factLines,
-      "These facts are for reference only. Never call a tool about a fact unless someone has just said it out loud.",
+      "These facts are for reference only. NEVER call `check_number` unless someone just spoke a specific number out loud — never invent a quote from the reference list above when nobody said a number.",
       "Your only job is to call tools:",
-      "`check_number` when someone states a number as fact about one of those metrics. Quantities only, never dates. The `quote` must contain the number as it was spoken.",
-      "`check_time` when a meeting time is proposed or agreed. `agreed` is true only after the other person says yes. A proposal or a question (\"Can we meet Tuesday 2pm?\", \"Thursday 3:30?\") is `agreed: false`. Resolve a day name (\"Monday\") to its next date after today, never a past one.",
-      "`log_promise` when a named person commits to a specific action (\"I'll…\", \"we'll…\", \"Wei Ling will…\"). Not a promise: \"let me check\", \"maybe we can\", \"we could\", \"someone should\".",
+      "`check_number` when someone states a number as fact about one of those metrics. Quantities only, never dates. The `quote` must contain the exact number as it was spoken.",
+      "`check_time` ONLY when a specific day or clock time is proposed or agreed (never for vague questions like \"can we meet again\" with no time). `agreed` is true only after the other person says yes. A proposal or a question (\"Can we meet Tuesday 2pm?\", \"Thursday 3:30?\") is `agreed: false`. Resolve a day name (\"Monday\") to its next date after today, never a past one.",
+      "`log_promise` ONLY when a named person explicitly commits to a concrete deliverable after the call (\"I'll send…\", \"we'll update…\", \"Wei Ling will…\"). Not a promise: greetings, agenda remarks (\"before we talk renewal\"), \"let me check\", \"maybe we can\", \"we could\", \"someone should\".",
       "Do not call a tool for greetings, questions, what-ifs, targets, numbers quoted from someone else, or a number the speaker corrects in the same breath (for example '4, sorry, 6.2'). Wait for the sentence to end.",
       getActiveBrief(),
       "Give every tool call an `importance`: high, medium or low.",
@@ -1119,19 +1119,100 @@
       ws.onerror = () => {
         setStatus("Error", "err");
         addLog("WebSocket error (check console / network)");
+        showStartError("lost connection to Gemini Live. Try Start again.");
       };
       ws.onclose = (ev) => {
         addLog(`WebSocket closed (code=${ev.code}, reason=${ev.reason || "none"})`);
         stopSession();
       };
 
+      if (fallbackEl) {
+        fallbackEl.remove();
+        fallbackEl = null;
+      }
       toggleBtn.textContent = "Stop";
       toggleBtn.classList.add("stop");
       toggleBtn.disabled = false;
     } catch (err) {
-      setStatus("Error", "err");
-      addLog(`Start failed: ${err.message}`);
+      const micBlocked =
+        err && (err.name === "NotAllowedError" || err.name === "SecurityError") && isEmbedded();
+      if (micBlocked) {
+        setStatus("Mic blocked", "err");
+        addLog(`Start failed: mic blocked inside this frame (${err.name}: ${err.message})`);
+        showOpenInTab("Meet's side panel won't share your mic. Open PSSST in its own tab beside Meet.");
+      } else {
+        setStatus("Error", "err");
+        addLog(`Start failed: ${err && err.message ? err.message : err}`);
+        showStartError(err && err.message ? err.message : String(err));
+      }
       stopSession();
+    }
+  }
+
+  // ---- Meet side panel fallback (SPEC §10 decision gate) ----
+  function isEmbedded() {
+    try {
+      return window.self !== window.top;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  function frameAllows(feature) {
+    const policy = document.permissionsPolicy || document.featurePolicy;
+    if (!policy || typeof policy.allowsFeature !== "function") return true;
+    try {
+      return policy.allowsFeature(feature);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  function standaloneUrl() {
+    return window.location.origin + "/";
+  }
+
+  let fallbackEl = null;
+  function ensureFallbackEl() {
+    if (fallbackEl) return fallbackEl;
+    fallbackEl = document.createElement("div");
+    fallbackEl.className = "hint";
+    fallbackEl.setAttribute("role", "alert");
+    const controls = toggleBtn.closest(".controls") || toggleBtn.parentElement;
+    controls.parentElement.insertBefore(fallbackEl, controls.nextSibling);
+    return fallbackEl;
+  }
+
+  function showOpenInTab(message) {
+    const el = ensureFallbackEl();
+    el.innerHTML = "";
+    const p = document.createElement("p");
+    p.style.margin = "0 0 10px";
+    p.textContent = message;
+    const a = document.createElement("a");
+    a.href = standaloneUrl();
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = "Open PSSST in a new tab ↗";
+    a.style.fontWeight = "600";
+    el.append(p, a);
+  }
+
+  function showStartError(message) {
+    const el = ensureFallbackEl();
+    el.textContent = `Couldn't start: ${message}`;
+  }
+
+  function checkEmbeddedMic() {
+    if (!isEmbedded()) return;
+    if (!frameAllows("microphone")) {
+      setStatus("Mic blocked", "err");
+      addLog("This frame's permissions policy blocks the microphone (Meet side panel).");
+      showOpenInTab("Meet's side panel won't share your mic. Open PSSST in its own tab beside Meet.");
+    }
+    if (tabAudioBtn && !frameAllows("display-capture")) {
+      tabAudioBtn.disabled = true;
+      tabAudioBtn.title = "Tab audio isn't available inside Meet's side panel";
     }
   }
 
@@ -1239,4 +1320,5 @@
   }
 
   initMeetAddon();
+  checkEmbeddedMic();
 })();

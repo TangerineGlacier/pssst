@@ -620,6 +620,9 @@
     if (args.committed === false) {
       return { level: "none", say: null, card: null };
     }
+    if (args.importance && norm(args.importance) === "low") {
+      return { level: "none", say: null, card: null };
+    }
     const owner = String(args.owner || "").trim();
     const action = String(args.action || args.what || args.task || "").trim();
     const quote = String(args.quote || "").trim();

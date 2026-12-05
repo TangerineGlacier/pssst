@@ -368,7 +368,7 @@ footer { color:var(--subtext0); font-size:var(--text-sm); }
     ].filter(function (l, i, arr) { return !(l === '' && arr[i - 1] === ''); }).join('\n').trim();
   };
 
-  var AGENT_DONE = { T1: 1, T3: 1, A1: 1, A2: 1, A3: 1, A4: 1, A5: 1, A6: 1, B2: 1, B3: 1, B4: 1, B5: 1, B6: 1 };
+  var AGENT_DONE = { T1: 1, T3: 1, A1: 1, A2: 1, A3: 1, A4: 1, A5: 1, A6: 1, A7: 1, B1: 1, B2: 1, B3: 1, B4: 1, B5: 1, B6: 1, G0: 1, G1: 1, G2: 1 };
   var AGENT_NOTES = {
     T1: 'Done — GEMINI_API_KEY in git-ignored .env, verified live against gemini-4-hydrogen & v1beta Live auth_tokens.',
     T3: 'Done — pushed by Hoang in 5fbc0ea (SPEC.md, demo/, LICENSE, .gitignore).',
@@ -378,14 +378,17 @@ footer { color:var(--subtext0); font-size:var(--text-sm); }
     A4: 'Done — pushed by Hoang in b2167bc (self-correction cancels whisper + turns card green; mute button stops all sound; integrated rules.js + ui.js).',
     A5: 'Done & LIVE VERIFIED — tests/a5-silence-smoke.mjs ran all 4 lines against Gemini 4 Live + static/rules.js: 4/4 silent (0 cards, 0 whispers). Defense-in-depth NON_PROMISE_RE in rules.js caught model tool calls cleanly.',
     A6: 'Done — Meet tab audio picker (getDisplayMedia + "Also share tab audio"), dual-source live mixer, isolated mic quiet-gate, 3s loudness window speaker detector ("you" vs "them"), live Tab meter + Speaker badge in static/index.html & static/app.js.',
-    B1: 'Verified locally (app.py /healthz, GET+POST /token, Dockerfile; live token minting PASSED). Remaining: deploy to Cloud Run & send Hoang HTTPS link.',
+    A7: 'Done & LIVE VERIFIED (2/2 consecutive clean runs!) — tightened SPEC.md §6 + static/app.js + score.mjs + rules.js (ignored low-importance greeting promises). tests/a7-demo-dialogue.mjs passed 12/12 twice in a row against Gemini 4 Live.',
+    B1: 'Done — deployed to Cloud Run (4058ecb) with /healthz, GET+POST /token, GET /config, and Dockerfile.',
     B2: 'Done & LIVE VERIFIED (10eefc7) — POST /facts on demo/deck.pdf via gemini-4-hydrogen returned HTTP 200 with 40 facts, Q3 2026 churn = 6.2% (p.4 chart). Auto-fallback to gemini-3.5-flash-lite tested.',
     B3: 'Done & verified (10eefc7) — static/rules.js aligned with SPEC.md §4–§5 & Hoang\'s ruleState, 10/10 Node unit tests passing.',
     B4: 'Done & verified (10eefc7) — demo/calendar.json flight SQ318 + multi-day London trip, log_promise, other/earlier/on_screen sources, mute.',
     B5: 'Done & wired (10eefc7 + b2167bc) — live flags, 👎 silence, Today\'s meetings sample calendar, mode switch all live in static/index.html.',
     B6: 'Done & verified (10eefc7) — POST /recap + GET /recap/<id> ("Who owes what" page, mailto: & Google Calendar drafts, corrections + receipts, zero forbidden words).',
-    B7: 'score.mjs built & pushed (10eefc7). Ready to run `node score.mjs` and add the 3 numbers to README.md.',
-    G0: 'Next after B1 Cloud Run URL — add GET /config + Google Cloud OAuth & Picker setup (SPEC §11).'
+    B7: 'score.mjs synced with A7 prompt. Ready to run `node score.mjs` and put the 3 numbers into README.md.',
+    G0: 'Done (4058ecb) — GET /config endpoint + .env.example updated for Google OAuth client ID, Picker API key & project number.',
+    G1: 'Done (4058ecb) — static/google.js implements browser-only Sign in with Google -> Your calendar (read-only, Sign out revokes token).',
+    G2: 'Done (4058ecb) — static/google.js implements Pick from Drive (PDF & Slides -> POST /facts).'
   };
   var done = Object.assign({}, AGENT_DONE);
   try { done = Object.assign({}, AGENT_DONE, JSON.parse(localStorage.getItem('pssst-ticks') || '{}') || {}); } catch (e) { done = Object.assign({}, AGENT_DONE); }
