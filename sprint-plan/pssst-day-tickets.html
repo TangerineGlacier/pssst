@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PSSST Day Tickets</title>
+<meta name="artifact-url" content="https://claude.ai/artifact/M1UTu9EHML6fA9wLEQvGL8">
+<meta name="claude:viewport-fit-sides" content="cover">
+<script>try{var f=localStorage.getItem('artifact-flavour');if(['latte','frappe','macchiato','mocha'].indexOf(f)>-1)document.documentElement.dataset.flavour=f;}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Catppuccin palettes — Latte is the default on :root */
+:root {
+  --rosewater:#dc8a78; --flamingo:#dd7878; --pink:#ea76cb; --mauve:#8839ef; --red:#d20f39; --maroon:#e64553;
+  --peach:#fe640b; --yellow:#df8e1d; --green:#40a02b; --teal:#179299; --sky:#04a5e5; --sapphire:#209fb5;
+  --blue:#1e66f5; --lavender:#7287fd; --text:#4c4f69; --subtext1:#5c5f77; --subtext0:#6c6f85;
+  --overlay2:#7c7f93; --overlay1:#8c8fa1; --overlay0:#9ca0b0; --surface2:#acb0be; --surface1:#bcc0cc;
+  --surface0:#ccd0da; --base:#eff1f5; --mantle:#e6e9ef; --crust:#dce0e8;
+  --shadow:0 1px 2px rgba(76,79,105,.08), 0 4px 14px rgba(76,79,105,.06);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-flavour]):not([data-theme="light"]) {
+  --rosewater:#f5e0dc; --flamingo:#f2cdcd; --pink:#f5c2e7; --mauve:#cba6f7; --red:#f38ba8; --maroon:#eba0ac;
+  --peach:#fab387; --yellow:#f9e2af; --green:#a6e3a1; --teal:#94e2d5; --sky:#89dceb; --sapphire:#74c7ec;
+  --blue:#89b4fa; --lavender:#b4befe; --text:#cdd6f4; --subtext1:#bac2de; --subtext0:#a6adc8;
+  --overlay2:#9399b2; --overlay1:#7f849c; --overlay0:#6c7086; --surface2:#585b70; --surface1:#45475a;
+  --surface0:#313244; --base:#1e1e2e; --mantle:#181825; --crust:#11111b;
+  --shadow:0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.25); color-scheme:dark; } }
+:root[data-theme="dark"]:not([data-flavour]), :root[data-flavour="mocha"] {
+  --rosewater:#f5e0dc; --flamingo:#f2cdcd; --pink:#f5c2e7; --mauve:#cba6f7; --red:#f38ba8; --maroon:#eba0ac;
+  --peach:#fab387; --yellow:#f9e2af; --green:#a6e3a1; --teal:#94e2d5; --sky:#89dceb; --sapphire:#74c7ec;
+  --blue:#89b4fa; --lavender:#b4befe; --text:#cdd6f4; --subtext1:#bac2de; --subtext0:#a6adc8;
+  --overlay2:#9399b2; --overlay1:#7f849c; --overlay0:#6c7086; --surface2:#585b70; --surface1:#45475a;
+  --surface0:#313244; --base:#1e1e2e; --mantle:#181825; --crust:#11111b;
+  --shadow:0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.25); color-scheme:dark; }
+:root[data-flavour="macchiato"] {
+  --rosewater:#f4dbd6; --flamingo:#f0c6c6; --pink:#f5bde6; --mauve:#c6a0f6; --red:#ed8796; --maroon:#ee99a0;
+  --peach:#f5a97f; --yellow:#eed49f; --green:#a6da95; --teal:#8bd5ca; --sky:#91d7e3; --sapphire:#7dc4e4;
+  --blue:#8aadf4; --lavender:#b7bdf8; --text:#cad3f5; --subtext1:#b8c0e0; --subtext0:#a5adcb;
+  --overlay2:#939ab7; --overlay1:#8087a2; --overlay0:#6e738d; --surface2:#5b6078; --surface1:#494d64;
+  --surface0:#363a4f; --base:#24273a; --mantle:#1e2030; --crust:#181926;
+  --shadow:0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.22); color-scheme:dark; }
+:root[data-flavour="frappe"] {
+  --rosewater:#f2d5cf; --flamingo:#eebebe; --pink:#f4b8e4; --mauve:#ca9ee6; --red:#e78284; --maroon:#ea999c;
+  --peach:#ef9f76; --yellow:#e5c890; --green:#a6d189; --teal:#81c8be; --sky:#99d1db; --sapphire:#85c1dc;
+  --blue:#8caaee; --lavender:#babbf1; --text:#c6d0f5; --subtext1:#b5bfe2; --subtext0:#a5adce;
+  --overlay2:#949cbb; --overlay1:#838ba7; --overlay0:#737994; --surface2:#626880; --surface1:#51576d;
+  --surface0:#414559; --base:#303446; --mantle:#292c3c; --crust:#232634;
+  --shadow:0 1px 2px rgba(0,0,0,.25), 0 6px 18px rgba(0,0,0,.2); color-scheme:dark; }
+:root[data-flavour="latte"] {
+  --rosewater:#dc8a78; --flamingo:#dd7878; --pink:#ea76cb; --mauve:#8839ef; --red:#d20f39; --maroon:#e64553;
+  --peach:#fe640b; --yellow:#df8e1d; --green:#40a02b; --teal:#179299; --sky:#04a5e5; --sapphire:#209fb5;
+  --blue:#1e66f5; --lavender:#7287fd; --text:#4c4f69; --subtext1:#5c5f77; --subtext0:#6c6f85;
+  --overlay2:#7c7f93; --overlay1:#8c8fa1; --overlay0:#9ca0b0; --surface2:#acb0be; --surface1:#bcc0cc;
+  --surface0:#ccd0da; --base:#eff1f5; --mantle:#e6e9ef; --crust:#dce0e8;
+  --shadow:0 1px 2px rgba(76,79,105,.08), 0 4px 14px rgba(76,79,105,.06); color-scheme:light; }
+
+/* Roles and scale */
+:root {
+  --accent:var(--mauve); --link:var(--blue);
+  --font-display:"Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-body:"Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-sm:14px; --text-lg:19px;
+  --r-sm:8px; --r-md:12px; --r-lg:16px; --r-pill:999px;
+}
+
+* { box-sizing:border-box; }
+body { background:var(--mantle); color:var(--text); font:400 16px/1.6 var(--font-body); margin:0;
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); padding-block:32px 64px;
+  transition:background-color .2s ease-out, color .2s ease-out; }
+h1,h2,h3 { font-family:var(--font-display); font-weight:800; line-height:1.15; margin:0; text-wrap:balance; letter-spacing:-0.015em; color:var(--text); }
+h3 { font-weight:700; }
+a { color:var(--link); }
+p { margin:0; max-width:65ch; }
+.muted { color:var(--subtext1); }
+.label { font:500 12px/1.4 var(--font-mono); text-transform:uppercase; letter-spacing:.06em; color:var(--subtext0); }
+.card { background:var(--base); border:1px solid var(--surface1); border-radius:var(--r-md); padding:22px; }
+.panel { background:var(--surface0); border:1px solid var(--surface1); border-radius:var(--r-lg); padding:28px; box-shadow:var(--shadow); }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:0 16px;
+  font:700 15px var(--font-display); color:var(--text); background:var(--surface0); border:1px solid var(--surface1);
+  border-radius:var(--r-sm); cursor:pointer; text-decoration:none; transition:background-color .15s ease-out; }
+.btn:hover { background:var(--surface1); }
+.btn.primary { background:var(--accent); border-color:var(--accent); color:var(--crust); }
+.pill, .chip { display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:3px 12px; border-radius:var(--r-pill);
+  font:500 12px/1 var(--font-mono); text-transform:uppercase; letter-spacing:.06em; color:var(--text); border:1px solid var(--surface1); }
+.chip { background:var(--surface0); }
+.pill { --c:var(--accent); background:color-mix(in srgb, var(--c) 18%, var(--base)); border-color:var(--c); }
+.tag { display:inline-block; padding:4px 8px; border-radius:var(--r-sm); background:var(--surface1); color:var(--text);
+  font:500 11px/1 var(--font-mono); text-transform:uppercase; letter-spacing:.06em; }
+.callout { --c:var(--peach); background:color-mix(in srgb, var(--c) 12%, var(--base)); border:1px solid var(--c);
+  border-radius:var(--r-md); padding:16px 18px; }
+.dot { --c:var(--accent); display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--c); }
+.c-mauve{--c:var(--mauve)} .c-blue{--c:var(--blue)} .c-green{--c:var(--green)} .c-peach{--c:var(--peach)} .c-pink{--c:var(--pink)}
+.c-teal{--c:var(--teal)} .c-yellow{--c:var(--yellow)} .c-red{--c:var(--red)} .c-sky{--c:var(--sky)} .c-lavender{--c:var(--lavender)}
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition:none !important; } }
+
+/* Page */
+.wrap { max-width:1120px; margin:0 auto; display:grid; gap:44px; }
+header.top { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.brand { font:800 22px var(--font-display); letter-spacing:-0.02em; display:flex; align-items:center; gap:10px; }
+.hero { display:grid; gap:16px; }
+.hero h1 { font-size:clamp(36px,7vw,52px); }
+.lede { font-size:var(--text-lg); color:var(--subtext1); }
+.row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+section { display:grid; gap:18px; }
+section > h2 { font-size:clamp(26px,5vw,34px); }
+.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; }
+.stat { display:grid; gap:8px; }
+.stat .big { font:800 32px/1 var(--font-display); }
+.bar { height:10px; border-radius:var(--r-pill); background:var(--surface1); overflow:hidden; }
+.bar i { display:block; height:100%; width:0; background:var(--c); transition:width .2s ease-out; }
+.seg { display:inline-flex; border:1px solid var(--surface1); border-radius:var(--r-sm); overflow:hidden; }
+.seg button { min-height:44px; padding:0 14px; border:0; background:var(--surface0); color:var(--text); font:700 14px var(--font-display); cursor:pointer; }
+.seg button + button { border-left:1px solid var(--surface1); }
+.seg button[aria-pressed="true"] { background:var(--accent); color:var(--crust); }
+
+/* Timeline */
+.slot { display:grid; grid-template-columns:110px 1fr; gap:18px; align-items:start; }
+.slot-time { position:sticky; top:12px; display:grid; gap:6px; padding-top:6px; }
+.slot-time .t { font:800 22px/1 var(--font-display); }
+.slot.now .slot-time .t { color:var(--accent); }
+.lanes { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.lanes.single { grid-template-columns:1fr; }
+.ticket { --c:var(--accent); display:grid; gap:12px; border-left:4px solid var(--c); transition:background-color .15s ease-out, transform .15s ease-out; }
+.ticket.done { background:color-mix(in srgb, var(--green) 10%, var(--base)); }
+.ticket.done h3 { text-decoration:line-through; text-decoration-color:var(--green); }
+.ticket.wide { grid-column:1 / -1; }
+.tk-head { display:flex; gap:10px; align-items:flex-start; justify-content:space-between; }
+.tk-id { font:500 12px var(--font-mono); color:var(--subtext0); }
+.check { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; flex:none; cursor:pointer; }
+.check input { width:22px; height:22px; accent-color:var(--green); cursor:pointer; }
+.ticket ol { margin:0; padding-left:20px; display:grid; gap:4px; }
+.ticket li { max-width:65ch; }
+.done-when { border-top:1px dashed var(--surface1); padding-top:10px; display:grid; gap:4px; }
+.done-when b { font:500 12px var(--font-mono); text-transform:uppercase; letter-spacing:.06em; color:var(--green); }
+code, .mono { font-family:var(--font-mono); font-size:.9em; }
+code { background:var(--surface0); padding:1px 5px; border-radius:5px; }
+.freeze { display:flex; gap:14px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+.freeze h3 { font-size:22px; }
+.hide { display:none !important; }
+details summary { cursor:pointer; font:700 15px var(--font-display); min-height:44px; display:flex; align-items:center; }
+pre.prompt { margin:0; white-space:pre-wrap; word-break:break-word; background:var(--crust); border:1px solid var(--surface1);
+  border-radius:var(--r-md); padding:18px; font:500 13px/1.6 var(--font-mono); color:var(--text); max-height:520px; overflow:auto; }
+table { width:100%; border-collapse:collapse; font-size:15px; }
+th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--surface1); vertical-align:top; }
+th { font:500 12px var(--font-mono); text-transform:uppercase; letter-spacing:.06em; color:var(--subtext0); }
+.tablewrap { overflow-x:auto; }
+.toast { min-height:24px; }
+footer { color:var(--subtext0); font-size:var(--text-sm); }
+@media (max-width: 760px) {
+  .slot { grid-template-columns:1fr; gap:10px; }
+  .slot-time { position:static; display:flex; gap:10px; align-items:baseline; }
+  .lanes { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="brand"><span aria-hidden="true">🤫</span>PSSST</div>
+  <div class="row">
+    <span class="chip" id="clock">SGT --:--</span>
+    <button class="btn" id="flavour" type="button" aria-label="Colour flavour: Latte. Change flavour">
+      <span class="dot c-mauve" aria-hidden="true"></span><span id="flavour-name">Latte</span>
+    </button>
+  </div>
+</header>
+
+<div class="hero">
+  <span class="label">JustBuildLah · Sat 5 Dec · Google Singapore</span>
+  <h1>Demo ready by 2:30pm</h1>
+  <p class="lede">The day plan split into small tickets. Each one says exactly what to build and how you know it's done. Tick it off and move to the next one in your lane. Nobody waits for the other person: the two halves meet in a single function, <code>decide(toolCall, state)</code>.</p>
+  <div class="row">
+    <span class="pill c-teal" id="pillA">Hoang · sound + live model</span>
+    <span class="pill c-peach" id="pillB">Sreevatsan · decisions, screen, hosting</span>
+    <span class="pill c-green">Both · together</span>
+    <button class="btn" id="swap" type="button">⇄ Swap who does what</button>
+  </div>
+</div>
+
+<section aria-labelledby="h-progress">
+  <h2 id="h-progress" class="hide">Progress</h2>
+  <div class="stats">
+    <div class="card stat"><span class="label" id="lblA">Hoang</span><span class="big" id="numA">0/0</span><div class="bar"><i class="c-teal" id="barA"></i></div></div>
+    <div class="card stat"><span class="label" id="lblB">Sreevatsan</span><span class="big" id="numB">0/0</span><div class="bar"><i class="c-peach" id="barB"></i></div></div>
+    <div class="card stat"><span class="label">Together</span><span class="big" id="numT">0/0</span><div class="bar"><i class="c-green" id="barT"></i></div></div>
+    <div class="card stat"><span class="label">Until feature freeze</span><span class="big" id="left">--</span><span class="muted" style="font-size:14px">2:30pm. After that only the video and submit.</span></div>
+  </div>
+  <div class="row">
+    <span class="label">Show</span>
+    <div class="seg" role="group" aria-label="Show tickets for">
+      <button type="button" data-show="all" aria-pressed="true">Everyone</button>
+      <button type="button" data-show="A" aria-pressed="false" id="showA">Hoang</button>
+      <button type="button" data-show="B" aria-pressed="false" id="showB">Sreevatsan</button>
+    </div>
+    <button class="btn" id="reset" type="button">Clear ticks</button>
+  </div>
+  <p class="muted" style="font-size:14px">Ticks are saved in this browser only. Each of you ticks your own on your own laptop.</p>
+</section>
+
+<section aria-labelledby="h-google">
+  <h2 id="h-google">One app with Google</h2>
+  <p class="muted">Agreed at 11:50, written into <code>SPEC.md</code> §10–11, <code>GLOSSARY.md</code> and <code>docs/adr/0001</code>. Signing in is optional and only adds things: signed out, the link works exactly as before for judges.</p>
+  <div class="lanes" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+    <div class="card ticket c-teal"><span class="pill c-teal" data-name="A">Hoang</span><h3>Meet add-on</h3><p class="muted">PSSST opens inside Meet's side panel. A 20-minute spike after the join: if Meet blocks the mic, drop it and run side-by-side windows. <b>Cut first if late.</b></p></div>
+    <div class="card ticket c-peach"><span class="pill c-peach" data-name="B">Sreevatsan</span><h3>Your calendar</h3><p class="muted">Sign in with Google (read-only). "Today's meetings" shows your real meetings, and clash checks use your real busy times. <b>Keep this one.</b></p></div>
+    <div class="card ticket c-peach"><span class="pill c-peach" data-name="B">Sreevatsan</span><h3>Pick from Drive</h3><p class="muted">Google's file picker on a meeting. Your deck becomes facts that can whisper. Only the file you pick is shared. <b>Cut second if late.</b></p></div>
+  </div>
+  <div class="callout c-blue"><b>Never:</b> writing to Calendar, Gmail or Drive · reading invite attachments by itself · storing tokens or files on our server. Only the two of you sign in (test users), for the video.</div>
+</section>
+
+<section aria-labelledby="h-handover">
+  <h2 id="h-handover">Handover prompt</h2>
+  <p class="muted">Paste this into your coding agent (Antigravity) as the first message, in the new <code>pssst</code> repo with <code>SPEC.md</code> and <code>demo/</code> copied in. Pick your half first so the prompt names your tickets.</p>
+  <div class="row">
+    <div class="seg" role="group" aria-label="Handover prompt for">
+      <button type="button" data-ho="A" aria-pressed="true" id="hoA">Hoang's half</button>
+      <button type="button" data-ho="B" aria-pressed="false" id="hoB">Sreevatsan's half</button>
+    </div>
+    <button class="btn primary" id="copyHo" type="button">Copy prompt</button>
+    <span class="toast muted" id="hoToast" role="status"></span>
+  </div>
+  <pre class="prompt" id="hoText"></pre>
+</section>
+
+<section aria-labelledby="h-tickets">
+  <h2 id="h-tickets">Tickets</h2>
+  <div id="timeline" style="display:grid; gap:28px"></div>
+</section>
+
+<section aria-labelledby="h-after">
+  <h2 id="h-after">After the freeze</h2>
+  <div class="lanes" id="after"></div>
+</section>
+
+<section aria-labelledby="h-broke">
+  <h2 id="h-broke">If something breaks</h2>
+  <div class="card tablewrap">
+    <table>
+      <thead><tr><th>Problem</th><th>Do this instead</th></tr></thead>
+      <tbody>
+        <tr><td>Gemini 4 Live won't stay quiet or won't call tools</td><td>Old design: <code>gemini-3.5-transcribe-live</code> (VERBATIM) → Hydrogen picks out claims → same <code>rules.js</code>; the browser's built-in voice speaks the whisper</td></tr>
+        <tr><td>Hydrogen overloaded (503)</td><td>Backup model <code>gemini-3.5-flash-lite</code>, switched by code</td></tr>
+        <tr><td>Noisy hall: whisper never plays</td><td>Check the 2-second room-noise step is built; otherwise raise the quiet level by hand</td></tr>
+        <tr><td>Tab sound capture fails</td><td>Mic only; both talk near one laptop</td></tr>
+        <tr><td>Model voice is laggy</td><td>Browser's built-in voice reads the <code>say</code> text</td></tr>
+        <tr><td>Cloud Run trouble</td><td>Ask a mentor straight away</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout c-yellow">
+    <b>Out of time? Cut in this order:</b> Meet add-on → Pick from Drive (keep Your calendar) → screen watching → agent attachment → editable brief → "tell it a fact" → read-back → contradiction check → telling you from them (the mic-quiet rule stays) → green "corrected" cards → receipt pictures.
+  </div>
+  <div class="callout c-red">
+    <b>Words we never use on screen or in the video:</b> "summary", "dashboard". The end page is <b>"Who owes what"</b>. No API keys in the public repo: the key is a Cloud Run setting and a git-ignored <code>.env</code>.
+  </div>
+</section>
+
+<footer>Made from <code>DAY-PLAN.md</code> and <code>SPEC.md</code> in the prep repo (4–5 Dec). The ticket split is a suggestion: swap halves with the button if that suits you better.</footer>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var NAMES = { A: 'Hoang', B: 'Sreevatsan' };
+  try { if (localStorage.getItem('pssst-swap') === '1') NAMES = { A: 'Sreevatsan', B: 'Hoang' }; } catch (e) {}
+
+  // who: A = sound + live model, B = decisions/screen/hosting, T = together
+  var SLOTS = [
+    { time: '10:35', end: 645, title: 'Before building', items: [
+      { id: 'T1', who: 'T', title: 'Claim the $50 credits and attach billing', steps: ['Claim at 10:35 with your personal Gmail.', 'Attach the credits to a Google Cloud project straight away.', 'Make an API key in AI Studio on that project. Save it in <code>.env</code> only.'], done: '<code>gemini-4-hydrogen</code> answers a one-line test call without an overload or billing error.' },
+      { id: 'T2', who: 'B', title: 'Ask a mentor about our prep files', steps: ['Ask: "Is bringing a written spec and fake demo files okay under build from scratch?"', 'If no: the agent rebuilds <code>demo/</code> from the spec\'s description instead.'], done: 'You have a yes or a no from a mentor.' },
+      { id: 'T3', who: 'A', title: 'Set up the public repo', steps: ['Use the new <code>pssst</code> repo on GitHub (public).', 'Copy in <code>SPEC.md</code> and <code>demo/</code>. No code from the trial.', 'Add an MIT <code>LICENSE</code> and a <code>.gitignore</code> with <code>.env</code> in it.', 'In <code>SPEC.md</code> §6, change "You are Second Chair" to "You are PSSST".'], done: 'Both laptops have cloned it and <code>git status</code> shows no <code>.env</code>.' }
+    ]},
+    { time: '10:45', end: 675, title: 'First pieces', items: [
+      { id: 'A1', who: 'A', title: 'Mic → Gemini 4 Live, tool calls on screen', steps: ['Page opens the mic (16 kHz mono PCM) and connects straight to <code>gemini-4-live</code> with a short-lived token.', 'Use the <code>…BidiGenerateContentConstrained?access_token=</code> address on <code>v1beta</code> (SPEC §9.1).', 'Messages arrive as a <code>Blob</code>: <code>await event.data.text()</code> then parse.', 'Print every tool call as a line on the page.', 'Until B2 is live, run the token endpoint on <code>localhost</code>.'], done: 'You say "Q3 churn was 4 percent" and a <code>check_number</code> line with value 4 appears.' },
+      { id: 'B1', who: 'B', title: 'First page live on Cloud Run + token endpoint', steps: ['One FastAPI file: serves <code>index.html</code>, and <code>GET /token</code> makes a short-lived Live token.', 'Deploy to Cloud Run. API key is a Cloud Run setting, never in the repo.', 'Send Hoang the https link.'], done: 'The https link loads the page and <code>/token</code> returns a token.' },
+      { id: 'B2', who: 'B', title: 'Fact sheet from the sample deck', steps: ['<code>POST /facts</code>: deck → <code>gemini-4-hydrogen</code> with the fact sheet prompt (SPEC §6) → <code>facts.json</code>.', 'If Hydrogen is overloaded, switch to <code>gemini-3.5-flash-lite</code> in code.', 'Ask for JSON by showing an example, not a strict schema.'], done: 'Q3 2026 churn rate comes out as <b>6.2</b> (only in the chart on page 4).' }
+    ]},
+    { time: '11:15', end: 720, title: 'The whisper and the rules', items: [
+      { id: 'A2', who: 'A', title: 'Tool answers + a fake decide()', steps: ['Declare tools <code>NON_BLOCKING</code>.', 'Answer each call with a fake <code>decide()</code> that always returns <code>say: "Your deck says six point two."</code>', 'Reply <code>scheduling: "INTERRUPT"</code> when <code>say</code> is set, <code>"SILENT"</code> when null.', 'Don\'t send <code>proactive_audio: false</code> or <code>enable_affective_dialog</code> (they error).'], done: 'After you say the wrong number, the model\'s voice says "Your deck says six point two."' },
+      { id: 'A3', who: 'A', title: 'Hold the whisper until your mic is quiet', steps: ['Buffer the model\'s audio; don\'t play it straight away.', 'At Start, measure room noise for 2 s and set the quiet level just above it.', 'Play only after ~0.7 s of mic quiet. Soft tick plays at once.', 'A second whisper queues behind the first. Never cut one off.', 'Stop waiting on a <code>turnComplete</code> after the first audio chunk, or after ~8 s.'], done: 'Keep talking after the wrong number: tick now, voice only once you stop.' },
+      { id: 'B3', who: 'B', title: 'decide() in rules.js: numbers', steps: ['<code>decide(toolCall, state)</code> returns <code>{level, say, card}</code>. No model, no page access.', 'Mode limits: Relaxed 10%, Standard 5% or 0.5 pts, High stakes 2% or 0.2 pts.', '🔴 Stop only if all 5: own source, firm, you said it, new, importance high. Else 🟠 Check.', 'Remember every metric+period already flagged.', 'Number matches the deck → no card at all.'], done: 'Typed tests pass: "4% churn" → Stop + say · same again → nothing · "about 6%" → no Stop · Wei Ling says it → Check, no say.' }
+    ]},
+    { time: '11:40', end: 720, title: 'Before lunch', items: [
+      { id: 'A4', who: 'A', title: 'Self-correction + mute button', steps: ['If you correct yourself before the whisper plays, drop it and tell the card to turn green.', 'Mute button always on screen: muted = no sound at all, cards only.'], done: '"4, sorry, 6.2" → no whisper. Mute on → no tick, no voice, card still shows.' },
+      { id: 'A5', who: 'A', title: 'Silence smoke test', steps: ['Say each line out loud: "Can we meet Tuesday 2pm?" · "Let me check." · "Maybe we can look at WhatsApp next year." · "Someone should look at the beta."'], done: 'None of the four makes a card or a sound.' },
+      { id: 'B4', who: 'B', title: 'decide(): times, promises, sources, mute', steps: ['<code>check_time</code>: agreed time that clashes with <code>calendar.json</code> → Stop with the free slot. Not agreed → nothing.', '<code>log_promise</code> → ⚪ Note card.', 'Someone else\'s file or something said earlier → card only, never <code>say</code>.', 'Mute in state → <code>say</code> always null.'], done: 'Typed tests pass for a clash, a non-agreed time, a promise, and an other-people source.' }
+    ]},
+    { time: '12:00', end: 780, title: 'Lunch + join', items: [
+      { id: 'T4', who: 'T', wide: true, title: 'Join the halves and run the demo dialogue', steps: ['Swap the fake <code>decide()</code> for B\'s real one.', 'Deploy to Cloud Run.', 'Act out <code>demo/demo-dialogue.md</code> on the live https link with headphones.', 'Write down every wrong card or missing whisper. That list is the afternoon.'], done: 'On the live link: churn whisper, clash whisper, promise card, "about 6%" stays silent.' },
+      { id: 'G0', who: 'B', title: 'Google Cloud setup for sign-in (15 min)', steps: ['Enable the Google Calendar, Drive and Picker APIs in the Cloud Run project.', 'OAuth consent screen: External, Testing, both Gmails as test users, scopes <code>calendar.readonly</code> + <code>drive.file</code>.', 'OAuth client ID (Web): origins = Cloud Run URL + <code>http://localhost:&lt;port&gt;</code>.', 'API key for the Picker, restricted to the Picker API and those two origins.', 'Put client ID, API key and project number in Cloud Run settings and <code>.env</code>. Never in the repo.'], done: '<code>GET /config</code> on the live link returns the client ID, key and project number.' }
+    ]},
+    { time: '1:00', end: 810, title: 'Afternoon round 1', items: [
+      { id: 'A6', who: 'A', title: 'Meet tab sound + who is speaking', steps: ['Chrome share-a-tab picker with "Also share tab audio".', 'Louder source over the last 3 s = speaker ("you" or "them").', 'If it fights you for 20 min: drop it, mic only.'], done: 'Wei Ling\'s wrong number through the Meet tab gives an amber card and no whisper.' },
+      { id: 'A7', who: 'A', title: 'Tune the instructions on the dialogue', steps: ['Change only SPEC §6 wording, then re-run the dialogue.', 'Fix the misses from T4\'s list one by one.'], done: 'The whole demo dialogue gives exactly the expected flags, twice in a row.' },
+      { id: 'B5', who: 'B', title: 'Cards + "Today\'s meetings" list', steps: ['Card shows level colour, headline (the whisper words), source tag ("Your deck, p.4"), and the quote.', '👎 on a card silences that metric. Green "corrected" state.', '"Today\'s meetings · sample calendar" with the deck already read: "40 facts ready".', 'Mode switch: Relaxed / Standard / High stakes.'], done: 'A judge can open the link, pick the sample meeting and see facts ready without uploading anything.' },
+      { id: 'G1', who: 'B', title: 'Sign in with Google → Your calendar', steps: ['"Sign in with Google" button using the browser token client. Token stays in page memory only.', 'Calendar <code>events.list</code> on <code>primary</code>, today → +14 days, <code>singleEvents</code>, Singapore time.', '"Today\'s meetings" shows today\'s events, labelled "Your calendar".', 'Busy times = not all-day, not "free", not declined. Same shape as <code>calendar.json</code>, so <code>rules.js</code> doesn\'t change.', 'Sign out revokes the token and goes back to the sample calendar.'], done: 'Signed in, agreeing to a time you\'re really busy gives a clash whisper naming that event. Private window: sample meeting still works.' }
+    ]},
+    { time: '1:30', end: 840, title: 'Afternoon round 2', items: [
+      { id: 'A8', who: 'A', title: 'Closing read-back', steps: ['On End call, the voice says the promises and the next meeting once.', 'Only things everyone heard, never private file contents.'], done: 'Pressing End call speaks the promises aloud once.' },
+      { id: 'M1', who: 'A', title: 'Meet add-on spike (20 min max)', steps: ['Follow <code>SPEC.md</code> §10: load the Meet add-ons SDK only when the URL has <code>meet_sdk</code>.', 'Add the Side Panel URL in the Workspace Marketplace SDK and install the test deployment.', 'In a Meet call: Activities → PSSST → Start. Does the mic work? Does Google sign-in pop up?', 'Mic blocked → stop, use side-by-side windows. Sign-in blocked → sample data inside Meet, sign in only in the standalone tab.'], done: 'PSSST in Meet\'s side panel whispers on a wrong number, or you\'ve stopped and the standalone tab is unchanged.' },
+      { id: 'B6', who: 'B', title: '"Who owes what" page', steps: ['End call → <code>POST /recap</code> → Hydrogen JSON → template at <code>/recap/&lt;id&gt;</code>.', 'One column per person: what, by when, the exact quote.', 'Each promise has a <code>mailto:</code> draft or a Google Calendar "add event" link.', 'Corrections ("Said 4% churn. Deck says 6.2% (p.4)") and agreed times.'], done: 'After the demo call, the page shows the pricing email draft opening pre-filled.' },
+      { id: 'G2', who: 'B', title: 'Pick from Drive', steps: ['"Pick from Drive" button on a meeting opens the Google Picker (PDFs and Google Slides only).', 'Download in the browser: Slides → export as PDF; PDF → <code>alt=media</code>.', 'Send it to the existing <code>POST /facts</code>. Source = "&lt;file name&gt;, p.N", owner "you", kind "your file".', 'Meeting card shows "N facts ready · from Drive".'], done: 'Pick your deck, say a wrong number from it, hear a whisper naming that file and page.' }
+    ]},
+    { time: '2:00', end: 870, title: 'Last half hour', items: [
+      { id: 'T5', who: 'T', title: 'Test together, fix false alarms', steps: ['Run the demo dialogue twice on the live link with B listening.', 'Any wrong card: tighten the Stop test, never add a whisper limit.'], done: 'Two clean runs in a row on the live link.' },
+      { id: 'B7', who: 'B', title: 'Score script → README', steps: ['Run the 3 meetings in <code>demo/tests/</code> through Live + the same <code>rules.js</code>.', 'Print caught ÷ 15, silent ÷ 34, whispers on silent lines.', 'Put the three numbers in the README.', 'Only if time: contradiction check, then "tell it a fact" box.'], done: 'README shows the numbers. Whispers on silent lines = 0.' }
+    ]}
+  ];
+
+  var AFTER = [
+    { id: 'P1', who: 'A', title: '2:30 · Record the video (two takes)', steps: ['Follow the video plan: hook 0:00, no upload 0:15, live call 0:30, rules + mode flip 1:40, Who owes what 2:05, score 2:30, "try to lie to it" 2:45.', 'Every whisper also shows as a caption, so it works without sound.'], done: 'A video under 3 minutes is saved.' },
+    { id: 'P2', who: 'B', title: '2:30 · README, licence, final deploy', steps: ['README: what it is, the live link, the score, how to run it.', 'Check the repo is public, has the MIT licence and no keys.', 'Final Cloud Run deploy. Open the link in a private window.'], done: 'Live link works logged out; repo is public.' },
+    { id: 'P3', who: 'T', title: '3:15 · Submit (deadline 4:00)', steps: ['Video, public repo link, Cloud Run link.'], done: 'Submission confirmed.' }
+  ];
+
+  var HANDOVER = function (half) {
+    var A = half === 'A';
+    var me = NAMES[half], other = NAMES[A ? 'B' : 'A'];
+    var mine = [];
+    SLOTS.forEach(function (s) { s.items.forEach(function (t) { if (t.who === half) mine.push(t); }); });
+    var list = mine.map(function (t, i) {
+      var plain = function (h) { return h.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>'); };
+      return (i + 1) + '. [' + t.id + '] ' + plain(t.title) + '\n   Done when: ' + plain(t.done);
+    }).join('\n');
+    return [
+      'You are helping ' + me + ' build PSSST at a hackathon (JustBuildLah, Google Singapore, today Sat 5 Dec 2026). Feature freeze is 2:30pm, so speed and a working demo beat polish.',
+      '',
+      'WHAT PSSST IS',
+      'A meeting helper that stays silent and whispers in your headphones the moment you say something your own deck or calendar contradicts ("Your deck says six point two."). It never speaks while you talk. Promises go on a "Who owes what" page when the call ends. Never call that page a "summary" or a "dashboard".',
+      '',
+      'READ FIRST',
+      '- SPEC.md in this repo is the source of truth. Read all of it, and read section 9 before writing any code.',
+      '- The Gemini 4 models are newer than your training data. Before writing Live API code, read and follow:',
+      '  https://aistudio.google.com/docs/models/gemini-4-live.md',
+      '  https://aistudio.google.com/docs/live-api/capabilities.md',
+      '  https://aistudio.google.com/docs/live-api/tools.md',
+      '  https://aistudio.google.com/docs/live-api/ephemeral-tokens.md',
+      '- demo/ holds the sample deck, calendar.json, the demo dialogue and the scored test meetings.',
+      '- GLOSSARY.md has our words (Meet add-on, Standalone tab, Sample calendar, Your calendar, Pick from Drive). Use them exactly.',
+      '- docs/adr/0001: Google sign-in is optional, browser-only and read-only. Signed out, everything must work as before.',
+      A ? '- My Google part is SPEC.md section 10 (Meet add-on). It is a 20-minute spike, and gets cut first if we are late.' : '- My Google part is SPEC.md section 11 (Your calendar, then Pick from Drive). Pick from Drive gets cut before Your calendar if we are late.',
+      '',
+      'HARD RULES',
+      '- One FastAPI file for the backend, plain JavaScript page, no framework, no build step.',
+      '- The API key lives only in a git-ignored .env and a Cloud Run setting. Never print it, never commit it.',
+      '- The model proposes, code decides: all decisions are in decide(toolCall, state) in rules.js, which returns {level, say, card}.',
+      '- Build nothing from the "Not building" column in SPEC.md section 2.',
+      '',
+      'MY HALF',
+      A ? 'I am Person A: sound and the live model. ' + other + ' builds decide() in rules.js, the cards, the end page and hosting. Until we join at 12:00, use a fake decide() that always returns {level:"stop", say:"Your deck says six point two.", card:{}}. Keep it in its own file so swapping in the real rules.js is a one-line change.'
+        : 'I am Person B: the decisions, the screen and hosting. ' + other + ' builds the mic, Gemini 4 Live connection and whisper playback. decide() must stay pure (no model call, no DOM) so I can test it with typed tool calls and ' + other + ' can drop it in at 12:00.',
+      '',
+      'MY TICKETS, IN ORDER',
+      list,
+      '',
+      'HOW TO WORK WITH ME',
+      '- Do one ticket at a time. Start with the first one now.',
+      '- After each ticket, tell me exactly how to check its "Done when" line, then stop and wait.',
+      '- If something fights you for more than 20 minutes, say so and suggest the fallback from the plan instead of digging deeper.',
+      A ? '' : '- Deploy to Cloud Run after every ticket, not at the end.'
+    ].filter(function (l, i, arr) { return !(l === '' && arr[i - 1] === ''); }).join('\n').trim();
+  };
+
+  var done = {};
+  try { done = JSON.parse(localStorage.getItem('pssst-ticks') || '{}') || {}; } catch (e) { done = {}; }
+  function save() { try { localStorage.setItem('pssst-ticks', JSON.stringify(done)); } catch (e) {} }
+
+  var ACC = { A: 'c-teal', B: 'c-peach', T: 'c-green' };
+  function whoLabel(w) { return w === 'T' ? 'Both' : NAMES[w]; }
+
+  function ticketHTML(t) {
+    var cls = 'card ticket ' + ACC[t.who] + (t.wide ? ' wide' : '') + (done[t.id] ? ' done' : '');
+    return '<article class="' + cls + '" data-who="' + t.who + '" data-id="' + t.id + '">' +
+      '<div class="tk-head"><div style="display:grid;gap:6px">' +
+      '<div class="row" style="gap:8px"><span class="pill ' + ACC[t.who] + '">' + whoLabel(t.who) + '</span><span class="tk-id">' + t.id + '</span></div>' +
+      '<h3>' + t.title + '</h3></div>' +
+      '<label class="check"><input type="checkbox" data-tick="' + t.id + '"' + (done[t.id] ? ' checked' : '') + ' aria-label="Mark ' + t.id + ' done"></label></div>' +
+      '<ol>' + t.steps.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>' +
+      '<div class="done-when"><b>Done when</b><span>' + t.done + '</span></div></article>';
+  }
+
+  var show = 'all', ho = 'A';
+  function render() {
+    var html = SLOTS.map(function (s, i) {
+      var items = s.items.filter(function (t) { return show === 'all' || t.who === show || t.who === 'T'; });
+      if (!items.length) return '';
+      return '<div class="slot" data-i="' + i + '"><div class="slot-time"><span class="t">' + s.time + '</span><span class="label">' + s.title + '</span></div>' +
+        '<div class="lanes' + (show !== 'all' ? ' single' : '') + '">' + items.map(ticketHTML).join('') + '</div></div>';
+    }).join('');
+    html += '<div class="panel freeze"><div><span class="label">2:30pm</span><h3>🧊 Feature freeze</h3></div><p class="muted">Whatever works now is the demo. No new features after this, only fixes that stop the demo breaking.</p></div>';
+    $('timeline').innerHTML = html;
+    $('after').innerHTML = AFTER.filter(function (t) { return show === 'all' || t.who === show || t.who === 'T'; }).map(ticketHTML).join('');
+    $('after').className = 'lanes' + (show !== 'all' ? ' single' : '');
+    names(); progress(); tick();
+  }
+
+  function names() {
+    $('pillA').textContent = NAMES.A + ' · sound + live model';
+    $('pillB').textContent = NAMES.B + ' · decisions, screen, hosting';
+    $('lblA').textContent = NAMES.A; $('lblB').textContent = NAMES.B;
+    $('showA').textContent = NAMES.A; $('showB').textContent = NAMES.B;
+    $('hoA').textContent = NAMES.A + "'s half"; $('hoB').textContent = NAMES.B + "'s half";
+    document.querySelectorAll('[data-name]').forEach(function (el) { el.textContent = NAMES[el.dataset.name]; });
+    $('hoText').textContent = HANDOVER(ho);
+  }
+
+  function progress() {
+    var all = [];
+    SLOTS.forEach(function (s) { all = all.concat(s.items); });
+    all = all.concat(AFTER);
+    ['A', 'B', 'T'].forEach(function (w) {
+      var mine = all.filter(function (t) { return t.who === w; });
+      var n = mine.filter(function (t) { return done[t.id]; }).length;
+      $('num' + w).textContent = n + '/' + mine.length;
+      $('bar' + w).style.width = (mine.length ? 100 * n / mine.length : 0) + '%';
+    });
+  }
+
+  function sgMinutes() {
+    try {
+      var p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+      var h = +p.find(function (x) { return x.type === 'hour'; }).value, m = +p.find(function (x) { return x.type === 'minute'; }).value;
+      return h * 60 + m;
+    } catch (e) { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+  }
+  function tick() {
+    var now = sgMinutes();
+    var hh = Math.floor(now / 60), mm = now % 60;
+    $('clock').textContent = 'SGT ' + (hh % 12 || 12) + ':' + String(mm).padStart(2, '0') + (hh < 12 ? 'am' : 'pm');
+    var left = 870 - now;
+    $('left').textContent = left > 0 ? (Math.floor(left / 60) ? Math.floor(left / 60) + 'h ' : '') + (left % 60) + 'm' : 'Frozen';
+    var starts = [635, 645, 675, 700, 720, 780, 810, 840];
+    var cur = -1;
+    starts.forEach(function (st, i) { if (now >= st && now < (i + 1 < starts.length ? starts[i + 1] : 870)) cur = i; });
+    document.querySelectorAll('.slot').forEach(function (el) {
+      var i = +el.dataset.i;
+      el.classList.toggle('now', i === cur);
+      var lbl = el.querySelector('.slot-time .label');
+      if (lbl) lbl.textContent = SLOTS[i].title + (i === cur ? ' · now' : '');
+    });
+  }
+
+  document.addEventListener('change', function (e) {
+    var id = e.target && e.target.dataset && e.target.dataset.tick;
+    if (!id) return;
+    if (e.target.checked) done[id] = 1; else delete done[id];
+    save();
+    var card = e.target.closest('.ticket'); if (card) card.classList.toggle('done', !!e.target.checked);
+    progress();
+  });
+
+  document.querySelectorAll('[data-show]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      show = b.dataset.show;
+      document.querySelectorAll('[data-show]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-ho]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      ho = b.dataset.ho;
+      document.querySelectorAll('[data-ho]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      $('hoText').textContent = HANDOVER(ho); $('hoToast').textContent = '';
+    });
+  });
+
+  $('copyHo').addEventListener('click', function () {
+    var text = $('hoText').textContent;
+    var ok = function () { $('hoToast').textContent = 'Copied.'; };
+    var fallback = function () {
+      try {
+        var r = document.createRange(); r.selectNodeContents($('hoText'));
+        var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        $('hoToast').textContent = document.execCommand && document.execCommand('copy') ? 'Copied.' : 'Selected: press Ctrl/Cmd+C.';
+      } catch (e) { $('hoToast').textContent = 'Select the text and copy it.'; }
+    };
+    try { navigator.clipboard.writeText(text).then(ok, fallback); } catch (e) { fallback(); }
+  });
+
+  $('swap').addEventListener('click', function () {
+    NAMES = { A: NAMES.B, B: NAMES.A };
+    try { localStorage.setItem('pssst-swap', NAMES.A === 'Sreevatsan' ? '1' : '0'); } catch (e) {}
+    render();
+  });
+
+  $('reset').addEventListener('click', function () { done = {}; save(); render(); });
+
+  render();
+  setInterval(tick, 30000);
+})();
+</script>
+<script>
+(function () {
+  var order = ['latte', 'frappe', 'macchiato', 'mocha'];
+  var names = { latte: 'Latte', frappe: 'Frappé', macchiato: 'Macchiato', mocha: 'Mocha' };
+  var root = document.documentElement, btn = document.getElementById('flavour'), label = document.getElementById('flavour-name');
+  function current() {
+    if (root.dataset.flavour) return root.dataset.flavour;
+    var dark = root.dataset.theme === 'dark' || (root.dataset.theme !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    return dark ? 'mocha' : 'latte';
+  }
+  function paint() { var f = current(); label.textContent = names[f]; btn.setAttribute('aria-label', 'Colour flavour: ' + names[f] + '. Change flavour'); }
+  btn.addEventListener('click', function () {
+    var next = order[(order.indexOf(current()) + 1) % order.length];
+    root.dataset.flavour = next;
+    try { localStorage.setItem('artifact-flavour', next); } catch (e) {}
+    paint();
+  });
+  paint();
+})();
+</script>
+</body>
+</html>

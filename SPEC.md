@@ -1,4 +1,4 @@
-# 🪑 Second Chair — build spec
+# 🤫 PSSST — build spec
 
 **One line:** a meeting helper that whispers in your ear the moment you say something
 your own documents or calendar contradict, stays silent otherwise, and ends the call
@@ -17,7 +17,8 @@ Live that are easy to get wrong: read it before writing any code.
 - **Public GitHub repo** with an open-source licence (MIT). **No API keys in the repo:**
   the key is a Cloud Run setting, and a git-ignored `.env` file locally.
 - **It must work for one person who opens the live link alone, with only a microphone.**
-  No second person, no Meet call, no file to upload.
+  No second person, no Meet call, no file to upload, **no Google sign-in**. Signing in
+  with Google (§11) is optional and only adds things; nothing else may depend on it.
 - **Keep it plain.** Backend: FastAPI in one file. Page: plain JavaScript, no framework,
   no build step.
 - **Models:** `gemini-4-live` listens and whispers. `gemini-4-hydrogen` reads files and
@@ -30,21 +31,26 @@ Live that are easy to get wrong: read it before writing any code.
 
 | Must have | Extras, in this order, only when every must-have works | Not building |
 |---|---|---|
-| Live listening with Gemini 4 Live | 1. Contradiction check inside the meeting | Real Google sign-in that reads invites and files |
-| Whisper + silent cards, under the behaviour rules (§4) | 2. Closing read-back of promises, spoken aloud | Memory across meetings |
-| **No upload step:** a sample "Today's meetings" list where the meeting's attached deck is already read. A file can be dropped in at any time | 3. "Tell it a fact" box | Chat pane that fetches files |
-| **Every whisper and card names its source** (§4) | 4. Editable brief: the user can rewrite the mode's note in a text box | A chair that speaks to the whole room |
-| "Try to lie to it": works alone with just a mic and the sample meeting | 5. Only if well ahead: screen watching, or an agent-made attachment (§7) | Chrome extension, Zoom, Teams, a database |
-| Receipts: every card shows the page and the quote | 6. Google Meet Side Panel Add-on (§10) — only after `T4` and core demo on Cloud Run | Discussion summaries, transcripts |
-| "Who owes what" page when the call ends | | |
-| Deployed on Cloud Run | | |
+| Live listening with Gemini 4 Live | 1. Sign in with Google → your real Calendar (§11) | Writing to your calendar, Gmail or Drive |
+| Whisper + silent cards, under the behaviour rules (§4) | 2. Pick from Drive (§11) | Reading files attached to an invite automatically, or searching your whole Drive |
+| **No upload step:** a sample "Today's meetings" list where the meeting's attached deck is already read. A file can be dropped in at any time | 3. Meet add-on: PSSST in Meet's side panel (§10). Built in parallel by the sound person, only after `T4` | Storing anyone's Google token or files on our server |
+| **Every whisper and card names its source** (§4) | 4. Contradiction check inside the meeting | Memory across meetings |
+| "Try to lie to it": works alone with just a mic and the sample meeting | 5. Closing read-back of promises, spoken aloud | Chat pane that fetches files |
+| Receipts: every card shows the page and the quote | 6. "Tell it a fact" box | A chair that speaks to the whole room |
+| "Who owes what" page when the call ends | 7. Editable brief: the user can rewrite the mode's note in a text box | Chrome extension, Zoom, Teams, a database |
+| Deployed on Cloud Run | 8. Only if well ahead: screen watching, or an agent-made attachment (§7) | Discussion summaries, transcripts |
 
-The meeting list is sample data. Label it "sample calendar" on the page.
+Without sign-in, the meeting list is sample data. Label it "sample calendar" on the page.
+After sign-in it shows "Your calendar".
+
+**Running late? Cut in this order:** Meet add-on (side-by-side windows still demo fine),
+then Pick from Drive. Keep the real Calendar.
 
 ## 3. How it works
 
 ```
- BEFORE   files attached to the meeting ──► Gemini 4 Hydrogen ──► facts.json   calendar.json
+ BEFORE   sample deck, a dropped file, or Pick from Drive ──► Gemini 4 Hydrogen ──► facts.json
+          sample calendar.json, or your Google Calendar after sign-in ──► busy times
 
  DURING   mic + Meet tab sound ──► web page ══► Gemini 4 Live   (direct from the browser,
           (tab sound is optional)     ▲   │        │             using a short-lived token
@@ -226,7 +232,7 @@ has already been flagged.
 
 ## 6. Instructions for the live model
 
-> You are Second Chair, a silent helper listening to a live meeting. Nobody is talking to
+> You are PSSST, a silent helper listening to a live meeting. Nobody is talking to
 > you. Never answer, greet or comment. Today is {date}.
 > The user's documents contain these facts: {metric | period | value | source, one per line}.
 > These facts are for reference only. Never call a tool about a fact unless someone has
@@ -380,3 +386,77 @@ In the same Cloud Run GCP project:
 - Opening the same Cloud Run URL in a normal standalone tab still works identically for
   judges.
 
+
+## 11. Sign in with Google: your Calendar and Pick from Drive
+
+**Goal:** when you sign in with Google, PSSST uses your real meetings and your real deck
+instead of the sample ones. Without sign-in nothing changes: the sample calendar,
+the sample deck and "Try to lie to it" stay the default (§1).
+
+Only the two of us sign in, for the video. Judges open the link without signing in.
+
+### Rules
+
+- **Sign-in lives only in the browser.** Use Google Identity Services' token client
+  (`https://accounts.google.com/gsi/client`, `google.accounts.oauth2.initTokenClient`).
+  The access token stays in page memory. Our server never sees or stores it.
+- **Two read-only permissions, nothing more:**
+  `https://www.googleapis.com/auth/calendar.readonly` and
+  `https://www.googleapis.com/auth/drive.file` (only the files you pick).
+- **PSSST never writes** to Calendar, Gmail or Drive. "Who owes what" keeps its
+  `mailto:` and Google Calendar "add event" links: you tap once to confirm.
+- A **Sign out** button revokes the token (`google.accounts.oauth2.revoke`) and returns to
+  the sample calendar.
+- The OAuth client ID, the Picker API key and the project number come from
+  `GET /config`, which reads them from Cloud Run settings. None of them go in the repo.
+
+### Your calendar (extra 1)
+
+1. After sign-in, call Calendar `events.list` on `primary` with `timeMin` = start of
+   today, `timeMax` = 14 days later, `singleEvents=true`, `orderBy=startTime`,
+   time zone `Asia/Singapore`.
+2. **"Today's meetings"** shows today's events, labelled "Your calendar".
+3. **Busy times:** every event in the 14 days that is not all-day, not marked "free"
+   (`transparency: "transparent"`) and not declined by you. Turn them into the same
+   shape as `calendar.json` (`{"busy":[{"title","start","end"}]}`) so `rules.js` does not
+   change. The calendar source tag stays "Your calendar".
+4. An event with files attached shows a 📎 and a **Pick from Drive** button. PSSST does
+   not read attachments by itself.
+
+### Pick from Drive (extra 2)
+
+1. A **Pick from Drive** button on a meeting opens the Google Picker
+   (`https://apis.google.com/js/api.js`, `gapi.load('picker')`) with the token, the
+   Picker API key and the project number as app ID. Show PDFs and Google Slides only.
+2. Download the picked file in the browser: a Google Slides file with
+   `files/{id}/export?mimeType=application/pdf`, a PDF with `files/{id}?alt=media`.
+3. Send the bytes to the existing `POST /facts`. The facts carry
+   `"source": "<file name>, p.N"`, `"owner": "you"`, `"kind": "your file"`, so they may
+   whisper, like the sample deck.
+4. The meeting card then shows "<N> facts ready · from Drive".
+
+### Inside the Meet add-on
+
+The Google sign-in pop-up may be blocked inside Meet's side panel. Test it during the
+§10 audio spike. If it is blocked, the add-on uses the sample calendar and deck, and the
+video shows sign-in in the standalone tab.
+
+### Google Cloud Console setup (human, same project as Cloud Run)
+
+1. Enable the **Google Calendar API**, **Google Drive API** and **Google Picker API**.
+2. **OAuth consent screen:** External, Testing, both of our Gmail addresses as test
+   users (already done for §10). Add the two scopes above.
+3. **Credentials → OAuth client ID → Web application.** Authorised JavaScript origins:
+   the Cloud Run `https://…` URL and `http://localhost:<port>`.
+4. **Credentials → API key** for the Picker. Restrict it to the Picker API and to the
+   Cloud Run URL and localhost as HTTP referrers.
+5. Put the client ID, API key and project number in Cloud Run settings and `.env`.
+
+### Done when
+
+- Signed in: "Today's meetings" shows your real meetings, and agreeing to a time you
+  are busy in your real calendar gives a clash whisper naming that event.
+- Signed in: you pick a deck from Drive, see "N facts ready · from Drive", say a wrong
+  number from it, and get a whisper naming that file and page.
+- Signed out, or in a private window: the live link still works exactly as before
+  with the sample meeting.
