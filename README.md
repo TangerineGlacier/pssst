@@ -58,6 +58,16 @@ pssst listens to your call and stays quiet. It speaks up only when **something y
 4. Hear the whisper and see the red card, with the slide and quote it came from.
 5. End the call and open your **who owes what** page.
 
+## 📸 Screenshots
+
+| Sign in | Flags | Promises |
+|---|---|---|
+| ![Sign in](docs/screenshots/01-sign-in.png) | ![Flags](docs/screenshots/02-flags.png) | ![Promises](docs/screenshots/03-promises.png) |
+
+| Knowledge base | Settings |
+|---|---|
+| ![Knowledge base](docs/screenshots/04-knowledge.png) | ![Settings](docs/screenshots/05-settings.png) |
+
 ## 🧠 How it works
 
 ```
