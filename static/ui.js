@@ -50,7 +50,6 @@
   const calendarSourceTagEl = document.getElementById("calendarSourceTag");
   const factsStatusEl = document.getElementById("factsStatus");
   const modeBtns = document.querySelectorAll("[data-mode]");
-  const modeBriefEl = document.getElementById("modeBrief");
   const muteBtn = document.getElementById("muteBtn");
   const cardsContainerEl = document.getElementById("cardsList");
   const deckUploadInput = document.getElementById("deckUpload");
@@ -128,7 +127,6 @@
   function setMode(mode) {
     const normMode = rules.normalizeMode(mode);
     state.mode = normMode;
-    const cfg = rules.MODE_CONFIG[normMode];
     if (normMode === "relaxed") {
       state.muted = true;
     } else if (normMode === "standard" || normMode === "high_stakes") {
@@ -137,10 +135,6 @@
     modeBtns.forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.mode === normMode));
     });
-    if (modeBriefEl && cfg) {
-      // `brief` is the instruction for Gemini; people see the plain `summary`.
-      modeBriefEl.textContent = cfg.summary || cfg.brief;
-    }
     paintMute();
   }
 
