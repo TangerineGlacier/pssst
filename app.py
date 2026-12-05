@@ -437,64 +437,275 @@ def _render_recap_html(recap_id: str, data: dict[str, Any]) -> str:
         )
 
     return f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="mocha">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Who owes what — {title}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700&family=Roboto:ital,wght@0,400;0,500;0,700;1,400&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    (() => {{
+      try {{
+        const saved = localStorage.getItem("pssst-ctp-flavor");
+        if (saved && ["mocha", "macchiato", "frappe", "latte"].includes(saved)) {{
+          document.documentElement.setAttribute("data-theme", saved);
+        }}
+      }} catch (_) {{}}
+    }})();
+  </script>
   <style>
+    :root,
+    [data-theme="mocha"] {{
+      color-scheme: dark;
+      --ctp-mauve: #cba6f7;
+      --ctp-red: #f38ba8;
+      --ctp-peach: #fab387;
+      --ctp-green: #a6e3a1;
+      --ctp-teal: #94e2d5;
+      --ctp-blue: #89b4fa;
+      --ctp-lavender: #b4befe;
+      --ctp-text: #cdd6f4;
+      --ctp-subtext0: #a6adc8;
+      --ctp-overlay0: #6c7086;
+      --ctp-surface1: #45475a;
+      --ctp-surface0: #313244;
+      --ctp-base: #1e1e2e;
+      --ctp-mantle: #181825;
+      --ctp-crust: #11111b;
+
+      --md-sys-color-background: var(--ctp-mantle);
+      --md-sys-color-surface-container-lowest: var(--ctp-crust);
+      --md-sys-color-surface-container: var(--ctp-base);
+      --md-sys-color-surface-container-high: var(--ctp-surface0);
+      --md-sys-color-on-surface: var(--ctp-text);
+      --md-sys-color-on-surface-variant: var(--ctp-subtext0);
+      --md-sys-color-outline-variant: var(--ctp-surface1);
+
+      --md-sys-color-primary: var(--ctp-mauve);
+      --md-sys-color-on-primary: var(--ctp-crust);
+      --md-sys-color-primary-container: color-mix(in srgb, var(--ctp-mauve) 18%, var(--ctp-surface0));
+      --md-sys-color-on-primary-container: var(--ctp-mauve);
+
+      --md-sys-color-secondary-container: var(--ctp-surface0);
+      --md-sys-color-on-secondary-container: var(--ctp-text);
+
+      --md-sys-color-error: var(--ctp-red);
+      --md-sys-color-error-container: color-mix(in srgb, var(--ctp-red) 16%, var(--ctp-base));
+      --md-sys-color-on-error-container: var(--ctp-red);
+
+      --md-ext-success: var(--ctp-green);
+      --md-ext-success-container: color-mix(in srgb, var(--ctp-green) 15%, var(--ctp-base));
+      --md-ext-on-success-container: var(--ctp-green);
+
+      --md-sys-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.28), 0 1px 3px 1px rgba(0, 0, 0, 0.16);
+    }}
+    [data-theme="macchiato"] {{
+      color-scheme: dark;
+      --ctp-mauve: #c6a0f6;
+      --ctp-red: #ed8796;
+      --ctp-peach: #f5a97f;
+      --ctp-green: #a6da95;
+      --ctp-teal: #8bd5ca;
+      --ctp-blue: #8aadf4;
+      --ctp-lavender: #b7bdf8;
+      --ctp-text: #cad3f5;
+      --ctp-subtext0: #a5adcb;
+      --ctp-overlay0: #6e738d;
+      --ctp-surface1: #494d64;
+      --ctp-surface0: #363a4f;
+      --ctp-base: #24273a;
+      --ctp-mantle: #1e2030;
+      --ctp-crust: #181926;
+    }}
+    [data-theme="frappe"] {{
+      color-scheme: dark;
+      --ctp-mauve: #ca9ee6;
+      --ctp-red: #e78284;
+      --ctp-peach: #ef9f76;
+      --ctp-green: #a6d189;
+      --ctp-teal: #81c8be;
+      --ctp-blue: #8caaee;
+      --ctp-lavender: #babbf1;
+      --ctp-text: #c6d0f5;
+      --ctp-subtext0: #a5adce;
+      --ctp-overlay0: #737994;
+      --ctp-surface1: #51576d;
+      --ctp-surface0: #414559;
+      --ctp-base: #303446;
+      --ctp-mantle: #292c3c;
+      --ctp-crust: #232634;
+    }}
+    [data-theme="latte"] {{
+      color-scheme: light;
+      --ctp-mauve: #8839ef;
+      --ctp-red: #d20f39;
+      --ctp-peach: #fe640b;
+      --ctp-green: #40a02b;
+      --ctp-teal: #179299;
+      --ctp-blue: #1e66f5;
+      --ctp-lavender: #7287fd;
+      --ctp-text: #4c4f69;
+      --ctp-subtext0: #6c6f85;
+      --ctp-overlay0: #9ca0b0;
+      --ctp-surface1: #bcc0cc;
+      --ctp-surface0: #ccd0da;
+      --ctp-base: #eff1f5;
+      --ctp-mantle: #e6e9ef;
+      --ctp-crust: #dce0e8;
+
+      --md-sys-color-background: var(--ctp-mantle);
+      --md-sys-color-surface-container-lowest: #f7f8fb;
+      --md-sys-color-surface-container: var(--ctp-base);
+      --md-sys-color-surface-container-high: var(--ctp-mantle);
+      --md-sys-color-on-surface: var(--ctp-text);
+      --md-sys-color-on-surface-variant: var(--ctp-subtext0);
+      --md-sys-color-outline-variant: var(--ctp-surface0);
+
+      --md-sys-color-primary: var(--ctp-mauve);
+      --md-sys-color-on-primary: #ffffff;
+      --md-sys-color-primary-container: color-mix(in srgb, var(--ctp-mauve) 14%, var(--ctp-base));
+      --md-sys-color-on-primary-container: color-mix(in srgb, var(--ctp-mauve) 85%, #111);
+
+      --md-sys-color-secondary-container: var(--ctp-crust);
+      --md-sys-color-on-secondary-container: var(--ctp-text);
+
+      --md-sys-color-error-container: color-mix(in srgb, var(--ctp-red) 12%, var(--ctp-base));
+      --md-sys-color-on-error-container: color-mix(in srgb, var(--ctp-red) 90%, #000);
+
+      --md-ext-success-container: color-mix(in srgb, var(--ctp-green) 14%, var(--ctp-base));
+      --md-ext-on-success-container: color-mix(in srgb, var(--ctp-green) 85%, #111);
+
+      --md-sys-elevation-1: 0 1px 2px rgba(76, 79, 105, 0.12), 0 1px 3px 1px rgba(76, 79, 105, 0.08);
+    }}
     * {{ box-sizing: border-box; }}
     body {{
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #0f172a;
-      color: #e2e8f0;
-      padding: 28px 18px 64px;
+      font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background-color: var(--md-sys-color-background);
+      background-image:
+        radial-gradient(640px 320px at 12% -6%, color-mix(in srgb, var(--ctp-mauve) 10%, transparent), transparent 70%),
+        radial-gradient(560px 280px at 90% 0%, color-mix(in srgb, var(--ctp-teal) 8%, transparent), transparent 70%);
+      background-attachment: fixed;
+      color: var(--md-sys-color-on-surface);
+      padding: 24px 16px 64px;
       line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }}
-    .wrap {{ max-width: 1020px; margin: 0 auto; display: grid; gap: 28px; }}
+    .wrap {{ max-width: 1020px; margin: 0 auto; display: grid; gap: 20px; }}
     header {{
-      display: flex; justify-content: space-between; align-items: flex-end;
-      flex-wrap: wrap; gap: 12px; border-bottom: 1px solid #1e293b; padding-bottom: 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 14px;
+      background: var(--md-sys-color-surface-container);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: 28px;
+      padding: 18px 24px;
+      box-shadow: var(--md-sys-elevation-1);
     }}
-    .kicker {{ font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; }}
-    h1 {{ margin: 4px 0 0; font-size: 32px; letter-spacing: -0.02em; }}
-    h2 {{ margin: 0 0 12px; font-size: 18px; color: #f8fafc; }}
-    h3 {{ margin: 8px 0 6px; font-size: 16px; color: #f1f5f9; }}
-    .back {{ color: #60a5fa; text-decoration: none; font-size: 14px; font-weight: 600; }}
+    .kicker {{
+      font-size: 12px; font-weight: 500; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--md-sys-color-on-surface-variant);
+    }}
+    h1 {{
+      margin: 4px 0 0; font-family: "Plus Jakarta Sans", "Roboto", sans-serif;
+      font-size: 28px; font-weight: 700; letter-spacing: -0.02em;
+    }}
+    h2 {{
+      margin: 0 0 12px; font-family: "Plus Jakarta Sans", "Roboto", sans-serif;
+      font-size: 17px; font-weight: 600; color: var(--md-sys-color-on-surface);
+    }}
+    h3 {{
+      margin: 6px 0 4px; font-family: "Plus Jakarta Sans", "Roboto", sans-serif;
+      font-size: 15px; font-weight: 600; color: var(--md-sys-color-on-surface);
+    }}
+    .back {{
+      display: inline-flex; align-items: center;
+      padding: 9px 18px; border-radius: 9999px;
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      text-decoration: none; font-size: 13px; font-weight: 500;
+      transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1);
+    }}
+    .back:hover {{
+      background: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+    }}
     .columns {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }}
     .person-col, .section-box {{
-      background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 18px;
+      background: var(--md-sys-color-surface-container);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: 28px; padding: 20px 22px;
+      box-shadow: var(--md-sys-elevation-1);
       display: grid; gap: 12px; align-content: start;
     }}
     .item-card, .receipt-card {{
-      background: #0b1220; border: 1px solid #1e293b; border-radius: 10px; padding: 14px;
+      background: var(--md-sys-color-surface-container-high);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: 16px; padding: 14px 16px;
       display: grid; gap: 8px;
     }}
     .item-top {{ display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }}
     .tag {{
-      font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
-      padding: 3px 8px; border-radius: 999px; background: #1e293b; color: #cbd5e1;
+      font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em;
+      padding: 3px 10px; border-radius: 9999px;
+      background: var(--md-sys-color-surface-container-lowest);
+      color: var(--md-sys-color-on-surface-variant);
+      border: 1px solid var(--md-sys-color-outline-variant);
     }}
-    .due {{ font-size: 12px; font-weight: 600; color: #93c5fd; }}
-    .badge {{ font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }}
-    .badge.green {{ background: #052e16; color: #86efac; border: 1px solid #166534; }}
-    .badge.red {{ background: #450a0a; color: #fca5a5; border: 1px solid #991b1b; }}
+    .due {{ font-size: 12px; font-weight: 600; color: var(--md-sys-color-primary); }}
+    .badge {{ font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 9999px; }}
+    .badge.green {{
+      background: var(--md-ext-success-container);
+      color: var(--md-ext-on-success-container);
+      border: 1px solid color-mix(in srgb, var(--md-ext-success) 40%, transparent);
+    }}
+    .badge.red {{
+      background: var(--md-sys-color-error-container);
+      color: var(--md-sys-color-on-error-container);
+      border: 1px solid color-mix(in srgb, var(--md-sys-color-error) 40%, transparent);
+    }}
     blockquote {{
-      margin: 0; padding: 6px 10px; border-left: 3px solid #334155;
-      color: #94a3b8; font-size: 13px; font-style: italic;
+      margin: 0; padding: 6px 12px; border-left: 3px solid var(--md-sys-color-outline-variant);
+      color: var(--md-sys-color-on-surface-variant); font-size: 13px; font-style: italic;
     }}
     .action-btn {{
-      display: inline-block; text-decoration: none; text-align: center;
-      background: #2563eb; color: #fff; font-weight: 600; font-size: 13px;
-      padding: 9px 12px; border-radius: 8px;
+      display: inline-flex; justify-content: center; align-items: center;
+      text-decoration: none; min-height: 40px;
+      background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary);
+      font-weight: 600; font-size: 13px;
+      padding: 0 18px; border-radius: 9999px;
+      transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1), border-radius 160ms cubic-bezier(0.2, 0, 0, 1);
     }}
-    .action-btn.secondary {{ background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }}
-    .receipt-link {{ color: #60a5fa; font-size: 13px; text-decoration: none; }}
-    .clash-note {{ color: #fca5a5; font-size: 14px; font-weight: 600; }}
-    .ok-note {{ color: #86efac; font-size: 14px; font-weight: 600; }}
-    .empty {{ color: #64748b; font-size: 14px; margin: 0; }}
-    footer {{ color: #64748b; font-size: 12px; }}
+    .action-btn:hover {{
+      background: color-mix(in srgb, var(--md-sys-color-on-primary) 10%, var(--md-sys-color-primary));
+    }}
+    .action-btn:active {{ border-radius: 12px; }}
+    .action-btn.secondary {{
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
+      border: 1px solid var(--md-sys-color-outline-variant);
+    }}
+    .action-btn.secondary:hover {{
+      background: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+    }}
+    .receipt-link {{ color: var(--ctp-blue); font-size: 13px; font-weight: 500; text-decoration: none; }}
+    .receipt-link:hover {{ text-decoration: underline; }}
+    .clash-note {{ color: var(--md-sys-color-on-error-container); font-size: 14px; font-weight: 600; }}
+    .ok-note {{ color: var(--md-ext-on-success-container); font-size: 14px; font-weight: 600; }}
+    .empty {{ color: var(--md-sys-color-on-surface-variant); font-size: 14px; margin: 0; }}
+    footer {{ color: var(--md-sys-color-on-surface-variant); font-size: 12px; padding: 0 6px; }}
+    footer code {{
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      background: var(--md-sys-color-surface-container);
+      padding: 2px 8px; border-radius: 9999px;
+      border: 1px solid var(--md-sys-color-outline-variant);
+    }}
   </style>
 </head>
 <body>

@@ -57,6 +57,9 @@
   const VAGUE_OWNER_RE =
     /^(someone|somebody|anyone|anybody|we should|tbd|unknown|nobody|)$/i;
 
+  const NON_PROMISE_RE =
+    /\b(let me check|maybe we can|maybe i can|we could|could we|someone should|somebody should)\b/i;
+
   const NUMBER_WORD_RE =
     /\b(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)\b/i;
 
@@ -612,7 +615,11 @@
     }
     const owner = String(args.owner || "").trim();
     const action = String(args.action || args.what || args.task || "").trim();
+    const quote = String(args.quote || "").trim();
     if (!action || VAGUE_OWNER_RE.test(owner)) {
+      return { level: "none", say: null, card: null };
+    }
+    if (NON_PROMISE_RE.test(quote) || NON_PROMISE_RE.test(action)) {
       return { level: "none", say: null, card: null };
     }
 

@@ -7,6 +7,9 @@
   const WHISPER_FALLBACK_MS = 8000;
   const CALIBRATION_MS = 2000;
   const QUIET_HOLD_MS = 700;
+  const SPEAKER_WINDOW_MS = 3000;
+  const SPEAKER_MIN_RMS = 0.003;
+  const TAB_LEAD_RATIO = 1.15;
 
   const FALLBACK_BRIEF =
     "This is a standard business call. Core metrics, pricing, discounts, seat counts, agreed meeting times, and concrete commitments matter most: mark those importance: high. Side remarks and rough estimates are low.";
@@ -126,7 +129,7 @@
     );
 
     return [
-      `You are Second Chair, a silent helper listening to a live meeting. Nobody is talking to you. Never answer, greet or comment. Today is ${today}.`,
+      `You are PSSST, a silent helper listening to a live meeting. Nobody is talking to you. Never answer, greet or comment. Today is ${today}.`,
       "The user's documents contain these facts:",
       ...factLines,
       "These facts are for reference only. Never call a tool about a fact unless someone has just said it out loud.",
@@ -143,10 +146,14 @@
 
   // DOM
   const toggleBtn = document.getElementById("toggleBtn");
+  const tabAudioBtn = document.getElementById("tabAudioBtn");
   const statusPill = document.getElementById("statusPill");
   const micFill = document.getElementById("micFill");
   const micThresh = document.getElementById("micThresh");
   const micStateEl = document.getElementById("micState");
+  const tabFill = document.getElementById("tabFill");
+  const tabStateEl = document.getElementById("tabState");
+  const speakerBadge = document.getElementById("speakerBadge");
   const whisperBanner = document.getElementById("whisperBanner");
   const whisperHeadline = document.getElementById("whisperHeadline");
   const whisperSub = document.getElementById("whisperSub");
@@ -160,9 +167,24 @@
   let micStream = null;
   let workletNode = null;
   let micSource = null;
+  let tabStream = null;
+  let tabSource = null;
+  let tabWorkletNode = null;
+  let tabSinkEl = null;
+  let tabMeterCtx = null;
+  let tabMeterSource = null;
+  let tabMeterAnalyser = null;
+  let tabMeterRaf = 0;
+  let mixBus = null;
+  let mixWorkletNode = null;
   let setupReady = false;
   let transcriptText = "";
   let hasToolCalls = false;
+
+  // A6: Dual-source loudness tracking (last 3 seconds determines "you" vs "them")
+  let micLoudnessWindow = [];
+  let tabLoudnessWindow = [];
+  let currentSpeaker = "you";
 
   // Mic quiet-level detection & 2-second room calibration (§4 & §9.7)
   let calibrating = false;
@@ -398,7 +420,299 @@
     drainPlaybackQueue();
   }
 
+  function computeSpeakerOverWindow(micWindow, tabWindow, hasTab, fallbackSpeaker) {
+    if (!hasTab) return "you";
+    const avg = (arr) =>
+      arr.length ? arr.reduce((sum, item) => sum + item.rms, 0) / arr.length : 0;
+    const micAvg = avg(micWindow);
+    const tabAvg = avg(tabWindow);
+    if (tabAvg > SPEAKER_MIN_RMS && tabAvg > micAvg * TAB_LEAD_RATIO) {
+      return "them";
+    }
+    if (micAvg > SPEAKER_MIN_RMS && micAvg >= tabAvg) {
+      return "you";
+    }
+    return fallbackSpeaker || "you";
+  }
+
+  function paintSpeakerBadge() {
+    if (!speakerBadge) return;
+    if (!tabStream) {
+      speakerBadge.textContent = "Speaker: You (mic only)";
+      speakerBadge.className = "speaker-pill you";
+      return;
+    }
+    if (currentSpeaker === "them") {
+      speakerBadge.textContent = "Speaker: Them (Meet tab)";
+      speakerBadge.className = "speaker-pill them";
+    } else {
+      speakerBadge.textContent = "Speaker: You (mic)";
+      speakerBadge.className = "speaker-pill you";
+    }
+  }
+
+  function recordLoudness(sourceKind, rms) {
+    const now = performance.now();
+    const cutoff = now - SPEAKER_WINDOW_MS;
+    if (sourceKind === "mic") {
+      micLoudnessWindow.push({ t: now, rms });
+    } else {
+      tabLoudnessWindow.push({ t: now, rms });
+    }
+    while (micLoudnessWindow.length && micLoudnessWindow[0].t < cutoff) {
+      micLoudnessWindow.shift();
+    }
+    while (tabLoudnessWindow.length && tabLoudnessWindow[0].t < cutoff) {
+      tabLoudnessWindow.shift();
+    }
+
+    const nextSpeaker = computeSpeakerOverWindow(
+      micLoudnessWindow,
+      tabLoudnessWindow,
+      Boolean(tabStream),
+      currentSpeaker
+    );
+    if (nextSpeaker !== currentSpeaker) {
+      currentSpeaker = nextSpeaker;
+      getSharedState().speaker = currentSpeaker;
+      paintSpeakerBadge();
+      addLog(`Active speaker → ${currentSpeaker}`);
+    }
+  }
+
+  function updateTabActivity(rms) {
+    if (tabFill) {
+      tabFill.style.width = `${Math.min(100, Math.round(rms * 800))}%`;
+    }
+    if (tabStateEl) {
+      tabStateEl.textContent = rms > SPEAKER_MIN_RMS ? "Talking" : "Quiet";
+      tabStateEl.className = rms > SPEAKER_MIN_RMS ? "mic-state speaking" : "mic-state quiet";
+    }
+    recordLoudness("tab", rms);
+  }
+
+  function stopTabPreviewMeter() {
+    if (tabMeterRaf) {
+      cancelAnimationFrame(tabMeterRaf);
+      tabMeterRaf = 0;
+    }
+    if (tabMeterSource) {
+      try { tabMeterSource.disconnect(); } catch (_) {}
+      tabMeterSource = null;
+    }
+    tabMeterAnalyser = null;
+    if (tabMeterCtx) {
+      tabMeterCtx.close().catch(() => {});
+      tabMeterCtx = null;
+    }
+  }
+
+  function startTabPreviewMeter() {
+    stopTabPreviewMeter();
+    if (!tabStream || audioCtx) return;
+    try {
+      tabMeterCtx = new AudioContext();
+      if (tabMeterCtx.state === "suspended") {
+        tabMeterCtx.resume().catch(() => {});
+      }
+      tabMeterSource = tabMeterCtx.createMediaStreamSource(tabStream);
+      tabMeterAnalyser = tabMeterCtx.createAnalyser();
+      tabMeterAnalyser.fftSize = 1024;
+      const silentGain = tabMeterCtx.createGain();
+      silentGain.gain.value = 0;
+      tabMeterSource.connect(tabMeterAnalyser);
+      tabMeterAnalyser.connect(silentGain);
+      silentGain.connect(tabMeterCtx.destination);
+      const buf = new Float32Array(tabMeterAnalyser.fftSize);
+      const loop = () => {
+        if (!tabMeterAnalyser || !tabStream || audioCtx) return;
+        if (tabMeterCtx && tabMeterCtx.state === "suspended") {
+          tabMeterCtx.resume().catch(() => {});
+        }
+        tabMeterAnalyser.getFloatTimeDomainData(buf);
+        const rms = computeRms(buf);
+        updateTabActivity(rms);
+        tabMeterRaf = requestAnimationFrame(loop);
+      };
+      tabMeterRaf = requestAnimationFrame(loop);
+    } catch (err) {
+      addLog(`Tab preview meter unavailable: ${err && err.message ? err.message : err}`);
+    }
+  }
+
+  function attachTabAudioToGraph() {
+    if (!tabStream || !audioCtx || !mixBus) return;
+    stopTabPreviewMeter();
+    if (tabSource) {
+      try { tabSource.disconnect(); } catch (_) {}
+      tabSource = null;
+    }
+    if (tabWorkletNode) {
+      try { tabWorkletNode.disconnect(); } catch (_) {}
+      tabWorkletNode = null;
+    }
+
+    // Use the original tabStream directly (avoid Chromium silent-track bug on cloned MediaStreams).
+    tabSource = audioCtx.createMediaStreamSource(tabStream);
+    tabWorkletNode = new AudioWorkletNode(audioCtx, "pcm-capture");
+    tabWorkletNode.port.onmessage = (event) => {
+      const rms = computeRms(event.data);
+      updateTabActivity(rms);
+    };
+
+    // Route tab audio to both its own loudness meter AND the mono-summed Gemini input bus.
+    tabSource.connect(tabWorkletNode);
+    const tabSilentGain = audioCtx.createGain();
+    tabSilentGain.gain.value = 0;
+    tabWorkletNode.connect(tabSilentGain);
+    tabSilentGain.connect(audioCtx.destination);
+
+    tabSource.connect(mixBus);
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    addLog("Meet tab audio attached to live mixer + speaker detector");
+  }
+
+  function stopTabAudio(reason) {
+    stopTabPreviewMeter();
+    if (tabWorkletNode) {
+      try { tabWorkletNode.disconnect(); } catch (_) {}
+      tabWorkletNode = null;
+    }
+    if (tabSource) {
+      try { tabSource.disconnect(); } catch (_) {}
+      tabSource = null;
+    }
+    if (tabSinkEl) {
+      try {
+        tabSinkEl.pause();
+        tabSinkEl.srcObject = null;
+      } catch (_) {}
+      tabSinkEl = null;
+    }
+    if (tabStream) {
+      tabStream.getTracks().forEach((t) => {
+        t.onended = null;
+        t.stop();
+      });
+      tabStream = null;
+    }
+    tabLoudnessWindow = [];
+    currentSpeaker = "you";
+    getSharedState().speaker = "you";
+    if (tabFill) tabFill.style.width = "0%";
+    if (tabStateEl) {
+      tabStateEl.textContent = "Off";
+      tabStateEl.className = "mic-state";
+    }
+    if (tabAudioBtn) {
+      tabAudioBtn.textContent = "Share Meet tab audio";
+      tabAudioBtn.classList.remove("tab-on");
+    }
+    paintSpeakerBadge();
+    if (reason) addLog(`Meet tab audio stopped (${reason})`);
+  }
+
+  async function requestTabStream() {
+    try {
+      return await navigator.mediaDevices.getDisplayMedia({
+        video: { displaySurface: "browser" },
+        audio: true,
+        preferCurrentTab: false,
+        selfBrowserSurface: "exclude",
+        systemAudio: "include",
+        surfaceSwitching: "include",
+      });
+    } catch (err) {
+      if (err && (err.name === "TypeError" || err.name === "OverconstrainedError")) {
+        return await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      }
+      throw err;
+    }
+  }
+
+  async function toggleTabAudio() {
+    if (tabStream) {
+      stopTabAudio("user");
+      return;
+    }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== "function") {
+      addLog("Tab audio sharing is not supported in this browser — open in Chrome.");
+      return;
+    }
+    try {
+      const stream = await requestTabStream();
+      const audioTracks = stream.getAudioTracks();
+      if (!audioTracks.length) {
+        const vTrack = stream.getVideoTracks()[0];
+        const surface = (vTrack && vTrack.getSettings && vTrack.getSettings().displaySurface) || "unknown";
+        const isFirefox = /firefox/i.test(navigator.userAgent);
+        stream.getTracks().forEach((t) => t.stop());
+        const reason = isFirefox
+          ? "Firefox does not support tab audio capture — open http://localhost:8080 in Google Chrome."
+          : surface !== "browser"
+            ? `You picked a "${surface}" (no audio on macOS). Click again → choose the "Chrome Tab" tab → tick "Also share tab audio".`
+            : 'Tab audio toggle was OFF. Click again → pick the Meet tab → turn ON "Also share tab audio".';
+        addLog(`No audio track (${surface}): ${reason}`);
+        if (tabStateEl) {
+          tabStateEl.textContent = isFirefox ? "Use Chrome" : "No audio";
+          tabStateEl.className = "mic-state speaking";
+        }
+        if (speakerBadge) {
+          speakerBadge.textContent = isFirefox
+            ? "Open in Chrome for tab audio"
+            : surface !== "browser"
+              ? "Pick 'Chrome Tab' (not Window/Screen)"
+              : "Turn ON 'Also share tab audio'";
+          speakerBadge.className = "speaker-pill them";
+        }
+        return;
+      }
+
+      tabStream = stream;
+      audioTracks[0].enabled = true;
+      audioTracks[0].onended = () => stopTabAudio("tab share ended");
+      const videoTracks = stream.getVideoTracks();
+      if (videoTracks[0]) {
+        videoTracks[0].onended = () => stopTabAudio("tab share ended");
+      }
+
+      // Chromium workaround: keep a muted <audio> element playing the stream so
+      // MediaStreamAudioSourceNode receives live samples instead of silence.
+      tabSinkEl = document.createElement("audio");
+      tabSinkEl.muted = true;
+      tabSinkEl.autoplay = true;
+      tabSinkEl.srcObject = tabStream;
+      tabSinkEl.play().catch(() => {});
+
+      if (tabAudioBtn) {
+        tabAudioBtn.textContent = "Stop Meet tab audio";
+        tabAudioBtn.classList.add("tab-on");
+      }
+      if (tabStateEl) {
+        tabStateEl.textContent = "Listening";
+        tabStateEl.className = "mic-state quiet";
+      }
+      paintSpeakerBadge();
+      addLog(`Meet tab audio shared (${audioTracks[0].label || "tab audio"})`);
+
+      if (audioCtx && mixBus) {
+        attachTabAudioToGraph();
+      } else {
+        startTabPreviewMeter();
+      }
+    } catch (err) {
+      if (err && err.name === "NotAllowedError") {
+        addLog("Meet tab picker cancelled — staying on mic only.");
+      } else {
+        addLog(`Meet tab audio failed: ${err && err.message ? err.message : err}`);
+      }
+    }
+  }
+
   function updateMicActivity(rms) {
+    recordLoudness("mic", rms);
     const now = performance.now();
     const pct = Math.min(100, Math.round(rms * 400));
     micFill.style.width = `${pct}%`;
@@ -573,13 +887,20 @@
     micSource = audioCtx.createMediaStreamSource(micStream);
     workletNode = new AudioWorkletNode(audioCtx, "pcm-capture");
     workletNode.port.onmessage = (event) => {
-      const samples = event.data;
-      const rms = computeRms(samples);
+      const rms = computeRms(event.data);
       updateMicActivity(rms);
+    };
 
+    // Mix bus sums mic + stereo Meet tab audio down to mono before Gemini 4 Live.
+    mixBus = audioCtx.createGain();
+    mixBus.gain.value = 1.0;
+    mixBus.channelCount = 1;
+    mixBus.channelCountMode = "explicit";
+    mixBus.channelInterpretation = "speakers";
+    mixWorkletNode = new AudioWorkletNode(audioCtx, "pcm-capture");
+    mixWorkletNode.port.onmessage = (event) => {
       if (!setupReady || !ws || ws.readyState !== WebSocket.OPEN) return;
-
-      const pcm16 = downsampleTo16k(samples, audioCtx.sampleRate);
+      const pcm16 = downsampleTo16k(event.data, audioCtx.sampleRate);
       ws.send(
         JSON.stringify({
           realtimeInput: {
@@ -593,10 +914,19 @@
     };
 
     micSource.connect(workletNode);
+    micSource.connect(mixBus);
+    mixBus.connect(mixWorkletNode);
+
     const muteGain = audioCtx.createGain();
     muteGain.gain.value = 0;
     workletNode.connect(muteGain);
+    mixWorkletNode.connect(muteGain);
     muteGain.connect(audioCtx.destination);
+
+    if (tabStream) {
+      attachTabAudioToGraph();
+    }
+    paintSpeakerBadge();
 
     addLog(`Mic ready (${audioCtx.sampleRate} Hz → 16000 Hz PCM)`);
   }
@@ -638,16 +968,17 @@
 
   function handleToolCalls(functionCalls) {
     // Evaluate all tool calls in the batch first so a same-batch self-correction suppresses the whisper.
+    const activeSpeaker = tabStream ? currentSpeaker : "you";
     const evaluated = functionCalls.map((fc) => {
       const toolCall = {
         id: fc.id,
         name: fc.name,
         args: fc.args || {},
-        speaker: "you",
+        speaker: activeSpeaker,
       };
       const decision = evaluateToolCall(toolCall);
       addToolCallRow(fc, decision);
-      addLog(`Tool call: ${fc.name} ${JSON.stringify(fc.args || {})}`);
+      addLog(`Tool call (${activeSpeaker}): ${fc.name} ${JSON.stringify(fc.args || {})}`);
       return { fc, decision };
     });
 
@@ -814,6 +1145,14 @@
         socket.close();
       }
     }
+    if (mixWorkletNode) {
+      mixWorkletNode.disconnect();
+      mixWorkletNode = null;
+    }
+    if (mixBus) {
+      mixBus.disconnect();
+      mixBus = null;
+    }
     if (workletNode) {
       workletNode.disconnect();
       workletNode = null;
@@ -826,9 +1165,21 @@
       micStream.getTracks().forEach((t) => t.stop());
       micStream = null;
     }
+    if (tabWorkletNode) {
+      try { tabWorkletNode.disconnect(); } catch (_) {}
+      tabWorkletNode = null;
+    }
+    if (tabSource) {
+      try { tabSource.disconnect(); } catch (_) {}
+      tabSource = null;
+    }
+    micLoudnessWindow = [];
     if (audioCtx) {
       audioCtx.close().catch(() => {});
       audioCtx = null;
+    }
+    if (tabStream) {
+      startTabPreviewMeter();
     }
     micFill.style.width = "0%";
     micFill.classList.remove("loud");
@@ -854,8 +1205,15 @@
     }
   });
 
+  if (tabAudioBtn) {
+    tabAudioBtn.addEventListener("click", toggleTabAudio);
+  }
+
   window.PssstAudio = {
     stop: stopSession,
+    toggleTabAudio,
+    getSpeaker: () => (tabStream ? currentSpeaker : "you"),
+    computeSpeakerOverWindow,
   };
 
   // SPEC §10: Non-breaking Google Meet Side Panel Add-on initialization.
