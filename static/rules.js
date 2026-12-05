@@ -30,6 +30,8 @@
       pts: 1.0,
       defaultMuted: true,
       checkHedged: false,
+      summary:
+        "Casual catch-up. Only big slips on key numbers and real calendar clashes get flagged. Whispers start muted.",
       brief:
         "This is a casual team catch-up. Only flag major factual slips on core numbers or confirmed calendar clashes as importance: high. Let rough numbers and small talk pass as low.",
     },
@@ -38,6 +40,8 @@
       pts: 0.5,
       defaultMuted: false,
       checkHedged: false,
+      summary:
+        "Everyday business call. Flags key numbers, prices, discounts, agreed times and promises that are off by more than 5% (or 0.5 points).",
       brief:
         "This is a standard business call. Core metrics, pricing, discounts, seat counts, agreed meeting times, and concrete commitments matter most: mark those importance: high. Side remarks and rough estimates are low.",
     },
@@ -46,6 +50,8 @@
       pts: 0.2,
       defaultMuted: false,
       checkHedged: true,
+      summary:
+        "Client or renewal call. Flags pricing, discounts, seats, churn and agreed dates off by more than 2% (or 0.2 points). Your own rounded numbers get flagged too.",
       brief:
         "This is a client renewal call. Pricing, discount, seat count, churn, and agreed dates matter most: mark those importance: high. Roadmap dates and small talk are low. If the client rounds a number, let it go. If I round one, don't.",
     },

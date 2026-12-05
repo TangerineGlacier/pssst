@@ -138,7 +138,8 @@
       b.setAttribute("aria-pressed", String(b.dataset.mode === normMode));
     });
     if (modeBriefEl && cfg) {
-      modeBriefEl.textContent = cfg.brief;
+      // `brief` is the instruction for Gemini; people see the plain `summary`.
+      modeBriefEl.textContent = cfg.summary || cfg.brief;
     }
     paintMute();
   }
