@@ -403,9 +403,10 @@ Only the two of us sign in, for the video. Judges open the link without signing 
 - **Sign-in lives only in the browser.** Use Google Identity Services' token client
   (`https://accounts.google.com/gsi/client`, `google.accounts.oauth2.initTokenClient`).
   The access token stays in page memory. Our server never sees or stores it.
-- **Two read-only permissions, nothing more:**
-  `https://www.googleapis.com/auth/calendar.readonly` and
-  `https://www.googleapis.com/auth/drive.file` (only the files you pick).
+- **Read-only permissions, nothing more:**
+  `https://www.googleapis.com/auth/calendar.readonly`,
+  `https://www.googleapis.com/auth/drive.readonly` (to read invite attachments, ADR 0002)
+  and `https://www.googleapis.com/auth/drive.file` (files you pick).
 - **PSSST never writes** to Calendar, Gmail or Drive. "Who owes what" keeps its
   `mailto:` and Google Calendar "add event" links: you tap once to confirm.
 - A **Sign out** button revokes the token (`google.accounts.oauth2.revoke`) and returns to
@@ -423,8 +424,10 @@ Only the two of us sign in, for the video. Judges open the link without signing 
    (`transparency: "transparent"`) and not declined by you. Turn them into the same
    shape as `calendar.json` (`{"busy":[{"title","start","end"}]}`) so `rules.js` does not
    change. The calendar source tag stays "Your calendar".
-4. An event with files attached shows a 📎 and a **Pick from Drive** button. PSSST does
-   not read attachments by itself.
+4. An event with files attached shows a paperclip. When that meeting is the one you
+   are in (Meet code from the extension, else happening now, else next today) or you tap
+   it, PSSST reads every attached file into that meeting's knowledge base by itself
+   (ADR 0002). **Pick from Drive** stays for files that are not attached.
 
 ### Pick from Drive (extra 2)
 

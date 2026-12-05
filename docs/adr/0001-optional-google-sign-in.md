@@ -1,6 +1,6 @@
 # 0001. Optional Google sign-in for Calendar and Drive
 
-Status: accepted · Date: 2026-12-05
+Status: accepted, partly superseded by [0002](0002-auto-read-invite-attachments.md) · Date: 2026-12-05
 
 ## Context
 

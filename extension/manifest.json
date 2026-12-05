@@ -1,9 +1,11 @@
 {
   "manifest_version": 3,
   "name": "PSSST — Live Meeting Helper",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Opens PSSST in Chrome's Side Panel beside Google Meet with microphone and tab audio permissions.",
-  "permissions": ["sidePanel"],
+  "permissions": [
+    "sidePanel"
+  ],
   "action": {
     "default_title": "Open PSSST Side Panel"
   },
@@ -12,5 +14,8 @@
   },
   "side_panel": {
     "default_path": "sidepanel.html"
-  }
+  },
+  "host_permissions": [
+    "https://meet.google.com/*"
+  ]
 }

@@ -41,6 +41,10 @@
   let factsSourceNote = "";
   let cardsMap = new Map();
 
+  // Knowledge base: one entry per document (invite attachment, Drive pick, upload).
+  // id -> { id, meetingId, name, origin, status: "loading"|"ready"|"error"|"skipped", facts, note, url }
+  const knowledgeSources = new Map();
+
   // DOM refs
   const meetingListEl = document.getElementById("meetingList");
   const calendarSourceTagEl = document.getElementById("calendarSourceTag");
@@ -53,6 +57,7 @@
   const uploadStatusEl = document.getElementById("uploadStatus");
   const endCallBtn = document.getElementById("endCallBtn");
   const recapStatusEl = document.getElementById("recapStatus");
+  const kbSourcesEl = document.getElementById("kbSources");
 
   const Icons = window.PssstIcons || { icon: () => "", setLabel: (el, _n, l) => { if (el) el.textContent = l; } };
   const icon = (name, size) => Icons.icon(name, size);
@@ -83,13 +88,17 @@
       btn.setAttribute("tabindex", "0");
       btn.className = "meeting-item" + (activeMeeting && m.id === activeMeeting.id ? " active" : "");
       const attachBadge = m.hasAttachments ? icon("paperclip") : "";
+      const docs = sourcesFor(m.id).filter((src) => src.status === "ready");
+      const deckLabel = docs.length
+        ? `${docs.length} doc${docs.length === 1 ? "" : "s"} in knowledge base`
+        : m.deckLabel;
       btn.innerHTML = `
         <span class="meeting-icon">${icon("calendar")}</span>
         <div class="meeting-top">
           <strong>${escapeHtml(m.title)}${attachBadge}</strong>
           <span class="meeting-time">${escapeHtml(m.time)}</span>
         </div>
-        <div class="meeting-sub">${escapeHtml(m.with || "")}${m.deckLabel ? " · " + escapeHtml(m.deckLabel) : ""}</div>
+        <div class="meeting-sub">${escapeHtml(m.with || "")}${deckLabel ? " · " + escapeHtml(deckLabel) : ""}</div>
       `;
       if (isRealCal) {
         const pickBtn = document.createElement("button");
@@ -98,18 +107,19 @@
         Icons.setLabel(pickBtn, m.hasAttachments ? "paperclip" : "folder-open", "Pick from Drive");
         pickBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
-          activeMeeting = m;
-          renderMeetings();
+          setActiveMeeting(m, { keepMode: true });
           if (window.PssstGoogle && typeof window.PssstGoogle.openDrivePicker === "function") {
             window.PssstGoogle.openDrivePicker(m.id);
           }
         });
         btn.appendChild(pickBtn);
       }
-      btn.addEventListener("click", () => {
-        activeMeeting = m;
-        if (m.defaultMode) setMode(m.defaultMode);
-        renderMeetings();
+      btn.addEventListener("click", () => setActiveMeeting(m));
+      btn.addEventListener("keydown", (ev) => {
+        if (ev.target === btn && (ev.key === "Enter" || ev.key === " ")) {
+          ev.preventDefault();
+          setActiveMeeting(m);
+        }
       });
       meetingListEl.appendChild(btn);
     });
@@ -291,9 +301,8 @@
       const data = await res.json();
       sampleFactsBackup = data.facts || [];
       sampleCalendarBackup = data.calendar || { busy: [] };
-      if (!factsSourceNote) {
-        state.facts = sampleFactsBackup.slice();
-      }
+      recomputeFacts();
+      renderKnowledge();
       if (calendarLabel === "Sample calendar") {
         state.calendar = sampleCalendarBackup;
       }
@@ -305,38 +314,136 @@
     }
   }
 
-  function applyRealCalendar(todayMeetings, busyBlocks) {
-    calendarLabel = "Your calendar";
-    state.calendar = { busy: busyBlocks || [] };
-    meetings = Array.isArray(todayMeetings) ? todayMeetings : [];
-    activeMeeting = meetings[0] || SAMPLE_MEETINGS[0];
-    if (calendarSourceTagEl) {
-      calendarSourceTagEl.textContent = "Your calendar";
-      calendarSourceTagEl.classList.add("live-cal");
+  function sourcesFor(meetingId) {
+    return Array.from(knowledgeSources.values()).filter((src) => src.meetingId === meetingId);
+  }
+
+  // Facts for the active meeting = every ready document attached to (or added for) it.
+  // With no documents yet, fall back to the sample deck so the demo still works signed out.
+  function recomputeFacts() {
+    const meetingId = activeMeeting ? activeMeeting.id : null;
+    const ready = sourcesFor(meetingId).filter((src) => src.status === "ready");
+    const docFacts = ready.flatMap((src) => src.facts || []);
+    const hasDocs = ready.some((src) => src.origin !== "upload");
+    state.facts = hasDocs ? docFacts : sampleFactsBackup.concat(docFacts);
+    factsSourceNote = ready.length
+      ? `${ready.length} doc${ready.length === 1 ? "" : "s"} in knowledge base`
+      : "";
+  }
+
+  function sourceStatusText(src) {
+    if (src.status === "loading") return src.note || "Reading…";
+    if (src.status === "ready") return `${(src.facts || []).length} facts`;
+    if (src.status === "skipped") return src.note || "Not supported";
+    return src.note || "Couldn't read";
+  }
+
+  function renderKnowledge() {
+    if (!kbSourcesEl) return;
+    const list = sourcesFor(activeMeeting ? activeMeeting.id : null);
+    if (!list.length) {
+      kbSourcesEl.innerHTML = `<div class="empty">${icon("paperclip")}<span>${
+        window.PssstGoogle && window.PssstGoogle.isSignedIn()
+          ? "No files attached to this meeting's invite."
+          : "Sign in with Google and files attached to the meeting invite are added here automatically."
+      }</span></div>`;
+      return;
     }
+    const originLabel = { attachment: "Invite", drive: "Drive", upload: "Upload" };
+    kbSourcesEl.innerHTML = "";
+    list.forEach((src) => {
+      const row = document.createElement("div");
+      row.className = `kb-source is-${src.status}`;
+      const statusIcon =
+        src.status === "loading" ? icon("loader-circle") :
+        src.status === "ready" ? icon("circle-check") :
+        src.status === "skipped" ? icon("circle-minus") : icon("circle-alert");
+      const nameHtml = src.url
+        ? `<a href="${escapeHtml(src.url)}" target="_blank" rel="noopener">${escapeHtml(src.name)}</a>`
+        : escapeHtml(src.name);
+      row.innerHTML = `
+        <span class="kb-icon">${icon("file-text")}</span>
+        <div class="kb-main">
+          <div class="kb-name">${nameHtml}</div>
+          <div class="kb-meta"><span class="kb-origin">${originLabel[src.origin] || "Doc"}</span><span class="kb-status">${statusIcon}${escapeHtml(sourceStatusText(src))}</span></div>
+        </div>
+      `;
+      kbSourcesEl.appendChild(row);
+    });
+  }
+
+  function refreshKnowledge() {
+    recomputeFacts();
+    renderKnowledge();
     renderMeetings();
     refreshFactsStatus();
   }
 
-  function applyDriveFacts(fileName, newFacts, targetMeetingId) {
-    const facts = Array.isArray(newFacts) ? newFacts : [];
-    state.facts = facts;
-    state.flagged = {};
-    factsSourceNote = `from Drive (${fileName})`;
+  function upsertKnowledgeSource(src) {
+    if (!src || !src.id) return;
+    const prev = knowledgeSources.get(src.id) || {};
+    const next = Object.assign({ facts: [], status: "loading" }, prev, src);
+    if (!next.meetingId) next.meetingId = activeMeeting ? activeMeeting.id : null;
+    knowledgeSources.set(src.id, next);
+    if (next.status === "ready") state.flagged = {};
+    refreshKnowledge();
+  }
 
-    const target =
-      (targetMeetingId && meetings.find((m) => m.id === targetMeetingId)) ||
-      activeMeeting;
-    if (target) {
-      target.deckLabel = `${facts.length} facts ready · from Drive`;
+  function hasKnowledgeSource(id) {
+    const src = knowledgeSources.get(id);
+    return Boolean(src && src.status !== "error");
+  }
+
+  function setActiveMeeting(m, opts = {}) {
+    if (!m) return;
+    const changed = !activeMeeting || activeMeeting.id !== m.id;
+    activeMeeting = m;
+    if (!opts.keepMode && m.defaultMode) setMode(m.defaultMode);
+    if (changed) state.flagged = {};
+    refreshKnowledge();
+    window.dispatchEvent(new CustomEvent("pssst:active-meeting", { detail: { meeting: m } }));
+  }
+
+  function setActiveMeetingById(id, opts) {
+    const m = meetings.find((x) => x.id === id);
+    if (m) setActiveMeeting(m, opts);
+    return Boolean(m);
+  }
+
+  function applyRealCalendar(todayMeetings, busyBlocks, preferredId) {
+    calendarLabel = "Your calendar";
+    state.calendar = { busy: busyBlocks || [] };
+    meetings = Array.isArray(todayMeetings) ? todayMeetings : [];
+    if (calendarSourceTagEl) {
+      calendarSourceTagEl.textContent = "Your calendar";
+      calendarSourceTagEl.classList.add("live-cal");
     }
-    renderMeetings();
-    refreshFactsStatus();
+    const preferred = (preferredId && meetings.find((m) => m.id === preferredId)) || meetings[0];
+    if (preferred) {
+      activeMeeting = null; // force the active-meeting event so attachments load
+      setActiveMeeting(preferred);
+    } else {
+      activeMeeting = SAMPLE_MEETINGS[0];
+      refreshKnowledge();
+    }
+  }
+
+  // Kept for the Pick from Drive flow: one picked file joins the meeting's knowledge base.
+  function applyDriveFacts(fileName, newFacts, targetMeetingId, fileId) {
+    upsertKnowledgeSource({
+      id: `drive:${fileId || fileName}`,
+      meetingId: targetMeetingId || (activeMeeting ? activeMeeting.id : null),
+      name: fileName,
+      origin: "drive",
+      status: "ready",
+      facts: Array.isArray(newFacts) ? newFacts : [],
+    });
   }
 
   function restoreSampleCalendar() {
     calendarLabel = "Sample calendar";
     factsSourceNote = "";
+    knowledgeSources.clear();
     state.facts = sampleFactsBackup.slice();
     state.calendar = sampleCalendarBackup;
     state.flagged = {};
@@ -346,33 +453,32 @@
       calendarSourceTagEl.textContent = "Sample calendar";
       calendarSourceTagEl.classList.remove("live-cal");
     }
+    renderKnowledge();
     renderMeetings();
     refreshFactsStatus();
   }
 
   async function uploadExtraDeck(file) {
     if (!file) return;
-    if (uploadStatusEl) uploadStatusEl.textContent = `Reading ${file.name} with Gemini 4 Hydrogen…`;
+    const id = `upload:${file.name}:${file.size}`;
+    const meetingId = activeMeeting ? activeMeeting.id : null;
+    upsertKnowledgeSource({ id, meetingId, name: file.name, origin: "upload", status: "loading", note: "Reading with Gemini…" });
+    if (uploadStatusEl) uploadStatusEl.textContent = "";
     const form = new FormData();
     form.append("file", file);
     form.append("owner", "you");
     form.append("kind", "your file");
+    form.append("source_name", file.name.replace(/\.pdf$/i, ""));
     try {
       const res = await fetch("/facts", { method: "POST", body: form });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-      const newFacts = data.facts || [];
-      state.facts = state.facts.concat(newFacts);
-      if (factsStatusEl) {
-        factsStatusEl.textContent = `${state.facts.length} facts ready (+${newFacts.length} from ${file.name})`;
-      }
-      if (uploadStatusEl) {
-        uploadStatusEl.textContent = `Added ${newFacts.length} facts using ${data.model}.`;
-      }
+      upsertKnowledgeSource({ id, status: "ready", facts: data.facts || [], note: "" });
     } catch (err) {
-      if (uploadStatusEl) uploadStatusEl.textContent = `Read failed: ${err.message}`;
+      upsertKnowledgeSource({ id, status: "error", note: `Couldn't read: ${err.message}` });
     }
   }
+
 
   async function endCallAndOpenRecap() {
     if (window.PssstAudio && typeof window.PssstAudio.stop === "function") {
@@ -505,6 +611,10 @@
     setMode,
     applyRealCalendar,
     applyDriveFacts,
+    upsertKnowledgeSource,
+    hasKnowledgeSource,
+    setActiveMeetingById,
+    getMeetings: () => meetings.slice(),
     restoreSampleCalendar,
     refreshFactsStatus,
     renderMeetings,
@@ -513,6 +623,7 @@
   };
 
   renderMeetings();
+  renderKnowledge();
   setMode("standard");
   renderCards();
   loadSampleMeeting();

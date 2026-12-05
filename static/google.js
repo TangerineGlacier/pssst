@@ -3,11 +3,22 @@
 
   const SCOPES = [
     "https://www.googleapis.com/auth/calendar.readonly",
+    // drive.readonly lets PSSST open files attached to your meeting invites without the picker
+    // (ADR 0002). drive.file alone only covers files you pick by hand.
+    "https://www.googleapis.com/auth/drive.readonly",
     "https://www.googleapis.com/auth/drive.file",
   ].join(" ");
   const TZ = "Asia/Singapore";
   const SLIDES_MIME = "application/vnd.google-apps.presentation";
   const PDF_MIME = "application/pdf";
+  // Google-native formats get exported to PDF; everything else is downloaded as-is if Gemini can read it.
+  const EXPORT_AS_PDF = new Set([
+    "application/vnd.google-apps.document",
+    "application/vnd.google-apps.presentation",
+    "application/vnd.google-apps.spreadsheet",
+  ]);
+  const MAX_FILE_BYTES = 20 * 1024 * 1024;
+  const MEET_CODE_RE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 
   const authStatusEl = document.getElementById("googleAuthStatus");
   const signInBtn = document.getElementById("googleSignInBtn");
@@ -23,6 +34,30 @@
   let tokenClient = null;
   let accessToken = null; // Browser memory only — never sent to our server (ADR 0001).
   let pickerLoaded = false;
+  let currentMeetCode = readMeetCodeFromUrl();
+  let lastTodayMeetings = [];
+  const ingestQueue = [];
+  let ingesting = false;
+
+  function readMeetCodeFromUrl() {
+    const code = (new URLSearchParams(window.location.search).get("meet") || "").toLowerCase();
+    return MEET_CODE_RE.test(code) ? code : "";
+  }
+
+  function meetCodeOf(ev) {
+    const fromConf = ev.conferenceData && ev.conferenceData.conferenceId;
+    if (fromConf && MEET_CODE_RE.test(fromConf)) return fromConf;
+    const link = ev.hangoutLink || "";
+    const m = link.match(/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})/);
+    return m ? m[1] : "";
+  }
+
+  function fileIdOf(att) {
+    if (att.fileId) return att.fileId;
+    const url = att.fileUrl || "";
+    const m = url.match(/\/d\/([\w-]{10,})/) || url.match(/[?&]id=([\w-]{10,})/);
+    return m ? m[1] : "";
+  }
 
   function setAuthStatus(text) {
     if (authStatusEl) authStatusEl.textContent = text;
@@ -148,6 +183,10 @@
             email: att.email,
             deckLabel: "Your calendar",
             hasAttachments: Array.isArray(ev.attachments) && ev.attachments.length > 0,
+            attachments: Array.isArray(ev.attachments) ? ev.attachments : [],
+            meetCode: meetCodeOf(ev),
+            startMs: new Date(ev.start.dateTime).getTime(),
+            endMs: new Date(ev.end.dateTime).getTime(),
             defaultMode: "standard",
           });
         }
@@ -331,10 +370,10 @@
     document.title = "PSSST · Pick from Drive";
     const cover = document.createElement("div");
     cover.style.cssText =
-      "position:fixed;inset:0;z-index:500;display:grid;place-items:center;padding:24px;font-family:system-ui,-apple-system,sans-serif;color:#52525b;background:#fafafa;text-align:center;";
+      "position:fixed;inset:0;z-index:500;display:grid;place-items:center;padding:24px;font-family:system-ui,-apple-system,sans-serif;color:#a1a1aa;background:#09090b;text-align:center;";
     cover.innerHTML = `
       <div>
-        <p id="pickerPopupMsg" style="margin:0 0 8px;font-size:14px;color:#18181b;font-weight:500;">Opening Google Drive picker…</p>
+        <p id="pickerPopupMsg" style="margin:0 0 8px;font-size:14px;color:#fafafa;font-weight:500;">Opening Google Drive picker…</p>
         <p style="margin:0;font-size:12px;">Press Esc or close this window to cancel.</p>
       </div>
     `;
@@ -375,33 +414,31 @@
     window.opener.postMessage({ type: "pssst:drive-picker-ready" }, window.location.origin);
   }
 
-  async function ingestDriveFile(doc, targetMeetingId) {
-    const fileId = doc.id;
-    const rawName = String(doc.name || "Drive deck").trim();
-    const cleanName = rawName.replace(/\.pdf$/i, "");
-    const mimeType = doc.mimeType || PDF_MIME;
-
-    setDriveStatus(`Downloading "${rawName}" from Drive…`);
-
-    const downloadUrl =
-      mimeType === SLIDES_MIME
-        ? `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=${encodeURIComponent(PDF_MIME)}`
-        : `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`;
-
-    const dlRes = await fetch(downloadUrl, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-    if (!dlRes.ok) {
-      const detail = await dlRes.text().catch(() => "");
-      throw new Error(`Drive download failed (HTTP ${dlRes.status}) ${detail.slice(0, 120)}`);
+  async function httpErrorMessage(res, what) {
+    if (res.status === 403 || res.status === 404) {
+      return `${what}: no access. Ask the owner to share it with you.`;
     }
-    const pdfBlob = await dlRes.blob();
+    const detail = await res.text().catch(() => "");
+    return `${what} failed (HTTP ${res.status}) ${detail.slice(0, 120)}`;
+  }
 
-    setDriveStatus(`Reading "${rawName}" with Gemini 4 Hydrogen…`);
+  // Download one Drive file (exporting Google Docs/Slides/Sheets to PDF) and turn it into facts.
+  async function readDriveFileFacts({ fileId, name, mimeType }) {
+    const cleanName = String(name || "Drive file").trim().replace(/\.pdf$/i, "");
+    const isNative = EXPORT_AS_PDF.has(mimeType);
+    const downloadUrl = isNative
+      ? `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=${encodeURIComponent(PDF_MIME)}`
+      : `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
 
-    const pdfFileName = rawName.toLowerCase().endsWith(".pdf") ? rawName : `${rawName}.pdf`;
+    const dlRes = await fetch(downloadUrl, { headers: { Authorization: `Bearer ${accessToken}` } });
+    if (!dlRes.ok) throw new Error(await httpErrorMessage(dlRes, "Download"));
+    const blob = await dlRes.blob();
+    if (blob.size > MAX_FILE_BYTES) throw new Error("File is over 20 MB");
+
+    const outMime = isNative ? PDF_MIME : mimeType || blob.type || PDF_MIME;
+    const fileName = isNative && !/\.pdf$/i.test(name) ? `${cleanName}.pdf` : name;
     const form = new FormData();
-    form.append("file", new File([pdfBlob], pdfFileName, { type: PDF_MIME }));
+    form.append("file", new File([blob], fileName, { type: outMime }));
     form.append("owner", "you");
     form.append("kind", "your file");
     form.append("source_name", cleanName);
@@ -411,12 +448,98 @@
     if (!factsRes.ok) {
       throw new Error(factsData.detail || `POST /facts returned HTTP ${factsRes.status}`);
     }
+    return {
+      cleanName,
+      facts: Array.isArray(factsData.facts) ? factsData.facts : [],
+      model: factsData.model,
+    };
+  }
 
-    const facts = Array.isArray(factsData.facts) ? factsData.facts : [];
-    if (window.PssstUI && typeof window.PssstUI.applyDriveFacts === "function") {
-      window.PssstUI.applyDriveFacts(cleanName, facts, targetMeetingId);
+  function isReadableMime(mimeType) {
+    if (!mimeType) return true; // Calendar sometimes omits it; let Drive and Gemini decide.
+    return (
+      EXPORT_AS_PDF.has(mimeType) ||
+      mimeType === PDF_MIME ||
+      mimeType.startsWith("image/") ||
+      mimeType.startsWith("text/")
+    );
+  }
+
+  // Every file attached to the meeting's invite goes into the knowledge base, no picker needed.
+  function queueMeetingAttachments(meeting) {
+    if (!accessToken || !meeting || !Array.isArray(meeting.attachments)) return;
+    const ui = window.PssstUI;
+    if (!ui || typeof ui.upsertKnowledgeSource !== "function") return;
+
+    for (const att of meeting.attachments) {
+      const fileId = fileIdOf(att);
+      const name = att.title || "Attachment";
+      const id = `att:${meeting.id}:${fileId || name}`;
+      if (ui.hasKnowledgeSource(id)) continue;
+
+      const base = { id, meetingId: meeting.id, name, origin: "attachment", url: att.fileUrl || "" };
+      if (!fileId) {
+        ui.upsertKnowledgeSource({ ...base, status: "skipped", note: "Not a Drive file" });
+        continue;
+      }
+      if (!isReadableMime(att.mimeType)) {
+        ui.upsertKnowledgeSource({ ...base, status: "skipped", note: "Format not supported" });
+        continue;
+      }
+      ui.upsertKnowledgeSource({ ...base, status: "loading", note: "Waiting…" });
+      ingestQueue.push({ ...base, fileId, mimeType: att.mimeType || "" });
     }
-    setDriveStatus(`${facts.length} facts ready · from Drive (${cleanName}, via ${factsData.model})`);
+    drainIngestQueue();
+  }
+
+  async function drainIngestQueue() {
+    if (ingesting) return;
+    ingesting = true;
+    const ui = window.PssstUI;
+    try {
+      while (ingestQueue.length) {
+        const job = ingestQueue.shift();
+        if (!accessToken) break; // signed out mid-way
+        ui.upsertKnowledgeSource({ id: job.id, status: "loading", note: "Reading with Gemini…" });
+        try {
+          const { facts } = await readDriveFileFacts(job);
+          ui.upsertKnowledgeSource({ id: job.id, status: "ready", facts, note: "" });
+        } catch (err) {
+          ui.upsertKnowledgeSource({ id: job.id, status: "error", note: err.message });
+        }
+      }
+    } finally {
+      ingesting = false;
+    }
+  }
+
+  // Which of today's meetings are we in? The Meet code from the extension wins; otherwise the
+  // meeting happening now (or starting within 15 min); otherwise the next one today.
+  function pickMeetingForNow(meetings) {
+    if (!meetings.length) return null;
+    if (currentMeetCode) {
+      const byCode = meetings.find((m) => m.meetCode === currentMeetCode);
+      if (byCode) return byCode;
+    }
+    const now = Date.now();
+    const soon = 15 * 60 * 1000;
+    const live = meetings.find((m) => m.startMs - soon <= now && now < m.endMs);
+    if (live) return live;
+    return meetings.find((m) => m.startMs > now) || meetings[0];
+  }
+
+  async function ingestDriveFile(doc, targetMeetingId) {
+    const rawName = String(doc.name || "Drive deck").trim();
+    setDriveStatus(`Reading "${rawName}" from Drive…`);
+    const { cleanName, facts, model } = await readDriveFileFacts({
+      fileId: doc.id,
+      name: rawName,
+      mimeType: doc.mimeType || PDF_MIME,
+    });
+    if (window.PssstUI && typeof window.PssstUI.applyDriveFacts === "function") {
+      window.PssstUI.applyDriveFacts(cleanName, facts, targetMeetingId, doc.id);
+    }
+    setDriveStatus(`${facts.length} facts ready · from Drive (${cleanName}, via ${model})`);
   }
 
   async function openDrivePicker(targetMeetingId) {
@@ -479,8 +602,10 @@
 
     try {
       const { todayMeetings, busyBlocks } = await fetchYourCalendar(accessToken);
+      lastTodayMeetings = todayMeetings;
       if (window.PssstUI && typeof window.PssstUI.applyRealCalendar === "function") {
-        window.PssstUI.applyRealCalendar(todayMeetings, busyBlocks);
+        const now = pickMeetingForNow(todayMeetings);
+        window.PssstUI.applyRealCalendar(todayMeetings, busyBlocks, now && now.id);
       }
       paintSignedIn(
         true,
@@ -527,6 +652,8 @@
   function handleSignOutClick() {
     const tok = accessToken;
     accessToken = null;
+    ingestQueue.length = 0;
+    lastTodayMeetings = [];
     if (tok && window.google && window.google.accounts && window.google.accounts.oauth2) {
       try {
         window.google.accounts.oauth2.revoke(tok, () => {});
@@ -562,6 +689,23 @@
   if (pickFromDriveBtn) {
     pickFromDriveBtn.addEventListener("click", () => openDrivePicker(null));
   }
+
+  // Selecting a meeting (automatically or by tapping it) loads its invite attachments.
+  window.addEventListener("pssst:active-meeting", (ev) => {
+    queueMeetingAttachments(ev.detail && ev.detail.meeting);
+  });
+
+  // The Chrome extension's side panel tells us which Meet tab is open.
+  window.addEventListener("message", (ev) => {
+    if (window.parent === window || ev.source !== window.parent) return;
+    const msg = ev.data || {};
+    if (msg.type !== "pssst:meet-code") return;
+    const code = String(msg.code || "").toLowerCase();
+    if (!MEET_CODE_RE.test(code) || code === currentMeetCode) return;
+    currentMeetCode = code;
+    const match = lastTodayMeetings.find((m) => m.meetCode === code);
+    if (match && window.PssstUI) window.PssstUI.setActiveMeetingById(match.id);
+  });
 
   window.PssstGoogle = {
     getAccessToken: () => accessToken,
