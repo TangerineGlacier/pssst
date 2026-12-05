@@ -607,7 +607,7 @@
       tabStateEl.className = "mic-state";
     }
     if (tabAudioBtn) {
-      tabAudioBtn.textContent = "Share Meet tab audio";
+      window.PssstIcons ? window.PssstIcons.setLabel(tabAudioBtn, "screen-share", "Share tab audio") : (tabAudioBtn.textContent = "Share tab audio");
       tabAudioBtn.classList.remove("tab-on");
     }
     paintSpeakerBadge();
@@ -687,7 +687,7 @@
       tabSinkEl.play().catch(() => {});
 
       if (tabAudioBtn) {
-        tabAudioBtn.textContent = "Stop Meet tab audio";
+        window.PssstIcons ? window.PssstIcons.setLabel(tabAudioBtn, "screen-share-off", "Stop tab audio") : (tabAudioBtn.textContent = "Stop tab audio");
         tabAudioBtn.classList.add("tab-on");
       }
       if (tabStateEl) {
@@ -1130,7 +1130,7 @@
         fallbackEl.remove();
         fallbackEl = null;
       }
-      toggleBtn.textContent = "Stop";
+      window.PssstIcons ? window.PssstIcons.setLabel(toggleBtn, "square", "Stop") : (toggleBtn.textContent = "Stop");
       toggleBtn.classList.add("stop");
       toggleBtn.disabled = false;
     } catch (err) {
@@ -1193,7 +1193,7 @@
     a.href = standaloneUrl();
     a.target = "_blank";
     a.rel = "noopener";
-    a.textContent = "Open PSSST in a new tab ↗";
+    a.textContent = "Open PSSST in a new tab";
     a.style.fontWeight = "600";
     el.append(p, a);
   }
@@ -1269,7 +1269,7 @@
     micStateEl.textContent = "Off";
     micStateEl.className = "mic-state";
     whisperBanner.classList.remove("show");
-    toggleBtn.textContent = "Start listening";
+    window.PssstIcons ? window.PssstIcons.setLabel(toggleBtn, "mic", "Start listening") : (toggleBtn.textContent = "Start listening");
     toggleBtn.classList.remove("stop");
     toggleBtn.disabled = false;
     if (!statusPill.classList.contains("err")) {

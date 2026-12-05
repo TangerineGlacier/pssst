@@ -385,7 +385,7 @@ def _render_recap_html(recap_id: str, data: dict[str, Any]) -> str:
                   </div>
                   <h3>{what}</h3>
                   {f'<blockquote>"{quote}"</blockquote>' if quote else ''}
-                  <a class="action-btn" href="{action_url}"{target_attr}>{action_label} →</a>
+                  <a class="action-btn" href="{action_url}"{target_attr}>{action_label}<i data-lucide="arrow-up-right"></i></a>
                 </article>"""
             )
         col_blocks.append(
@@ -402,7 +402,7 @@ def _render_recap_html(recap_id: str, data: dict[str, Any]) -> str:
         quote = esc(str(c.get("quote") or ""))
         page = c.get("page")
         badge = '<span class="badge green">Corrected live</span>' if c.get("corrected") else '<span class="badge red">Flagged</span>'
-        page_link = f'<a class="receipt-link" href="/demo/deck.html" target="_blank" rel="noopener">View receipt (p.{esc(str(page))})</a>' if page else ""
+        page_link = f'<a class="receipt-link" href="/demo/deck.html" target="_blank" rel="noopener"><i data-lucide="file-text"></i>View receipt (p.{esc(str(page))})</a>' if page else ""
         corr_blocks.append(
             f"""<article class="receipt-card">
               <div class="item-top"><span class="tag">{source}</span>{badge}</div>
@@ -432,12 +432,12 @@ def _render_recap_html(recap_id: str, data: dict[str, Any]) -> str:
               <div class="item-top"><span class="tag">{source}</span><span class="due">{label}</span></div>
               {clash_html}
               {f'<blockquote>"{quote}"</blockquote>' if quote else ''}
-              <a class="action-btn secondary" href="{cal_url}" target="_blank" rel="noopener">Add to Google Calendar →</a>
+              <a class="action-btn secondary" href="{cal_url}" target="_blank" rel="noopener"><i data-lucide="calendar-plus"></i>Add to Google Calendar</a>
             </article>"""
         )
 
     return f"""<!DOCTYPE html>
-<html lang="en" data-theme="mocha">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -445,277 +445,121 @@ def _render_recap_html(recap_id: str, data: dict[str, Any]) -> str:
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700&family=Roboto:ital,wght@0,400;0,500;0,700;1,400&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"
     rel="stylesheet"
   />
-  <script>
-    (() => {{
-      try {{
-        const saved = localStorage.getItem("pssst-ctp-flavor");
-        if (saved && ["mocha", "macchiato", "frappe", "latte"].includes(saved)) {{
-          document.documentElement.setAttribute("data-theme", saved);
-        }}
-      }} catch (_) {{}}
-    }})();
-  </script>
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
   <style>
-    :root,
-    [data-theme="mocha"] {{
-      color-scheme: dark;
-      --ctp-mauve: #cba6f7;
-      --ctp-red: #f38ba8;
-      --ctp-peach: #fab387;
-      --ctp-green: #a6e3a1;
-      --ctp-teal: #94e2d5;
-      --ctp-blue: #89b4fa;
-      --ctp-lavender: #b4befe;
-      --ctp-text: #cdd6f4;
-      --ctp-subtext0: #a6adc8;
-      --ctp-overlay0: #6c7086;
-      --ctp-surface1: #45475a;
-      --ctp-surface0: #313244;
-      --ctp-base: #1e1e2e;
-      --ctp-mantle: #181825;
-      --ctp-crust: #11111b;
-
-      --md-sys-color-background: var(--ctp-mantle);
-      --md-sys-color-surface-container-lowest: var(--ctp-crust);
-      --md-sys-color-surface-container: var(--ctp-base);
-      --md-sys-color-surface-container-high: var(--ctp-surface0);
-      --md-sys-color-on-surface: var(--ctp-text);
-      --md-sys-color-on-surface-variant: var(--ctp-subtext0);
-      --md-sys-color-outline-variant: var(--ctp-surface1);
-
-      --md-sys-color-primary: var(--ctp-mauve);
-      --md-sys-color-on-primary: var(--ctp-crust);
-      --md-sys-color-primary-container: color-mix(in srgb, var(--ctp-mauve) 18%, var(--ctp-surface0));
-      --md-sys-color-on-primary-container: var(--ctp-mauve);
-
-      --md-sys-color-secondary-container: var(--ctp-surface0);
-      --md-sys-color-on-secondary-container: var(--ctp-text);
-
-      --md-sys-color-error: var(--ctp-red);
-      --md-sys-color-error-container: color-mix(in srgb, var(--ctp-red) 16%, var(--ctp-base));
-      --md-sys-color-on-error-container: var(--ctp-red);
-
-      --md-ext-success: var(--ctp-green);
-      --md-ext-success-container: color-mix(in srgb, var(--ctp-green) 15%, var(--ctp-base));
-      --md-ext-on-success-container: var(--ctp-green);
-
-      --md-sys-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.28), 0 1px 3px 1px rgba(0, 0, 0, 0.16);
-    }}
-    [data-theme="macchiato"] {{
-      color-scheme: dark;
-      --ctp-mauve: #c6a0f6;
-      --ctp-red: #ed8796;
-      --ctp-peach: #f5a97f;
-      --ctp-green: #a6da95;
-      --ctp-teal: #8bd5ca;
-      --ctp-blue: #8aadf4;
-      --ctp-lavender: #b7bdf8;
-      --ctp-text: #cad3f5;
-      --ctp-subtext0: #a5adcb;
-      --ctp-overlay0: #6e738d;
-      --ctp-surface1: #494d64;
-      --ctp-surface0: #363a4f;
-      --ctp-base: #24273a;
-      --ctp-mantle: #1e2030;
-      --ctp-crust: #181926;
-    }}
-    [data-theme="frappe"] {{
-      color-scheme: dark;
-      --ctp-mauve: #ca9ee6;
-      --ctp-red: #e78284;
-      --ctp-peach: #ef9f76;
-      --ctp-green: #a6d189;
-      --ctp-teal: #81c8be;
-      --ctp-blue: #8caaee;
-      --ctp-lavender: #babbf1;
-      --ctp-text: #c6d0f5;
-      --ctp-subtext0: #a5adce;
-      --ctp-overlay0: #737994;
-      --ctp-surface1: #51576d;
-      --ctp-surface0: #414559;
-      --ctp-base: #303446;
-      --ctp-mantle: #292c3c;
-      --ctp-crust: #232634;
-    }}
-    [data-theme="latte"] {{
+    :root {{
       color-scheme: light;
-      --ctp-mauve: #8839ef;
-      --ctp-red: #d20f39;
-      --ctp-peach: #fe640b;
-      --ctp-green: #40a02b;
-      --ctp-teal: #179299;
-      --ctp-blue: #1e66f5;
-      --ctp-lavender: #7287fd;
-      --ctp-text: #4c4f69;
-      --ctp-subtext0: #6c6f85;
-      --ctp-overlay0: #9ca0b0;
-      --ctp-surface1: #bcc0cc;
-      --ctp-surface0: #ccd0da;
-      --ctp-base: #eff1f5;
-      --ctp-mantle: #e6e9ef;
-      --ctp-crust: #dce0e8;
-
-      --md-sys-color-background: var(--ctp-mantle);
-      --md-sys-color-surface-container-lowest: #f7f8fb;
-      --md-sys-color-surface-container: var(--ctp-base);
-      --md-sys-color-surface-container-high: var(--ctp-mantle);
-      --md-sys-color-on-surface: var(--ctp-text);
-      --md-sys-color-on-surface-variant: var(--ctp-subtext0);
-      --md-sys-color-outline-variant: var(--ctp-surface0);
-
-      --md-sys-color-primary: var(--ctp-mauve);
-      --md-sys-color-on-primary: #ffffff;
-      --md-sys-color-primary-container: color-mix(in srgb, var(--ctp-mauve) 14%, var(--ctp-base));
-      --md-sys-color-on-primary-container: color-mix(in srgb, var(--ctp-mauve) 85%, #111);
-
-      --md-sys-color-secondary-container: var(--ctp-crust);
-      --md-sys-color-on-secondary-container: var(--ctp-text);
-
-      --md-sys-color-error-container: color-mix(in srgb, var(--ctp-red) 12%, var(--ctp-base));
-      --md-sys-color-on-error-container: color-mix(in srgb, var(--ctp-red) 90%, #000);
-
-      --md-ext-success-container: color-mix(in srgb, var(--ctp-green) 14%, var(--ctp-base));
-      --md-ext-on-success-container: color-mix(in srgb, var(--ctp-green) 85%, #111);
-
-      --md-sys-elevation-1: 0 1px 2px rgba(76, 79, 105, 0.12), 0 1px 3px 1px rgba(76, 79, 105, 0.08);
+      --background: #ffffff;
+      --foreground: #09090b;
+      --muted: #f4f4f5;
+      --muted-foreground: #71717a;
+      --border: #e4e4e7;
+      --primary: #18181b;
+      --primary-hover: #27272a;
+      --primary-foreground: #fafafa;
+      --destructive: #dc2626;
+      --destructive-bg: #fef2f2;
+      --destructive-border: #fecaca;
+      --destructive-fg: #991b1b;
+      --success: #16a34a;
+      --success-bg: #f0fdf4;
+      --success-border: #bbf7d0;
+      --success-fg: #166534;
+      --radius: 8px;
     }}
     * {{ box-sizing: border-box; }}
     body {{
       margin: 0;
-      font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background-color: var(--md-sys-color-background);
-      background-image:
-        radial-gradient(640px 320px at 12% -6%, color-mix(in srgb, var(--ctp-mauve) 10%, transparent), transparent 70%),
-        radial-gradient(560px 280px at 90% 0%, color-mix(in srgb, var(--ctp-teal) 8%, transparent), transparent 70%);
-      background-attachment: fixed;
-      color: var(--md-sys-color-on-surface);
-      padding: 24px 16px 64px;
+      font-family: "Geist", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
       line-height: 1.5;
+      background: var(--background);
+      color: var(--foreground);
       -webkit-font-smoothing: antialiased;
     }}
-    .wrap {{ max-width: 1020px; margin: 0 auto; display: grid; gap: 20px; }}
+    :focus-visible {{ outline: 2px solid #a1a1aa; outline-offset: 2px; }}
+    .icon {{ width: 14px; height: 14px; flex-shrink: 0; }}
+    .wrap {{ max-width: 560px; margin: 0 auto; }}
     header {{
-      display: flex; justify-content: space-between; align-items: center;
-      flex-wrap: wrap; gap: 14px;
-      background: var(--md-sys-color-surface-container);
-      border: 1px solid var(--md-sys-color-outline-variant);
-      border-radius: 28px;
-      padding: 18px 24px;
-      box-shadow: var(--md-sys-elevation-1);
+      position: sticky; top: 0; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
     }}
     .kicker {{
-      font-size: 12px; font-weight: 500; text-transform: uppercase;
-      letter-spacing: 0.08em; color: var(--md-sys-color-on-surface-variant);
+      font-size: 11.5px; color: var(--muted-foreground);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }}
-    h1 {{
-      margin: 4px 0 0; font-family: "Plus Jakarta Sans", "Roboto", sans-serif;
-      font-size: 28px; font-weight: 700; letter-spacing: -0.02em;
-    }}
+    h1 {{ margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }}
     h2 {{
-      margin: 0 0 12px; font-family: "Plus Jakarta Sans", "Roboto", sans-serif;
-      font-size: 17px; font-weight: 600; color: var(--md-sys-color-on-surface);
+      margin: 0 0 10px; font-size: 12px; font-weight: 500; color: var(--muted-foreground);
     }}
-    h3 {{
-      margin: 6px 0 4px; font-family: "Plus Jakarta Sans", "Roboto", sans-serif;
-      font-size: 15px; font-weight: 600; color: var(--md-sys-color-on-surface);
-    }}
+    h3 {{ margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }}
     .back {{
-      display: inline-flex; align-items: center;
-      padding: 9px 18px; border-radius: 9999px;
-      background: var(--md-sys-color-secondary-container);
-      color: var(--md-sys-color-on-secondary-container);
-      border: 1px solid var(--md-sys-color-outline-variant);
-      text-decoration: none; font-size: 13px; font-weight: 500;
-      transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1);
+      display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+      height: 30px; padding: 0 10px; border-radius: var(--radius);
+      border: 1px solid var(--border); background: var(--background);
+      color: var(--foreground); text-decoration: none; font-size: 12px; font-weight: 500;
+      box-shadow: 0 1px 2px rgba(9, 9, 11, 0.05);
     }}
-    .back:hover {{
-      background: var(--md-sys-color-primary-container);
-      color: var(--md-sys-color-on-primary-container);
-    }}
-    .columns {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }}
-    .person-col, .section-box {{
-      background: var(--md-sys-color-surface-container);
-      border: 1px solid var(--md-sys-color-outline-variant);
-      border-radius: 28px; padding: 20px 22px;
-      box-shadow: var(--md-sys-elevation-1);
-      display: grid; gap: 12px; align-content: start;
-    }}
+    .back:hover {{ background: var(--muted); }}
+    .columns {{ display: grid; gap: 8px; }}
+    .person-col, .section-box {{ padding: 14px; border-bottom: 1px solid var(--border); display: grid; gap: 8px; }}
+    .section-box:last-of-type {{ border-bottom: none; }}
     .item-card, .receipt-card {{
-      background: var(--md-sys-color-surface-container-high);
-      border: 1px solid var(--md-sys-color-outline-variant);
-      border-radius: 16px; padding: 14px 16px;
-      display: grid; gap: 8px;
+      display: grid; gap: 6px; padding: 10px 0 10px 12px;
+      border-left: 2px solid #d4d4d8;
     }}
-    .item-top {{ display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }}
-    .tag {{
-      font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em;
-      padding: 3px 10px; border-radius: 9999px;
-      background: var(--md-sys-color-surface-container-lowest);
-      color: var(--md-sys-color-on-surface-variant);
-      border: 1px solid var(--md-sys-color-outline-variant);
+    .item-top {{ display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }}
+    .tag, .badge {{
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11.5px; font-weight: 500; line-height: 1;
+      padding: 4px 8px; border-radius: 9999px;
+      background: var(--muted); color: var(--muted-foreground);
+      border: 1px solid transparent;
     }}
-    .due {{ font-size: 12px; font-weight: 600; color: var(--md-sys-color-primary); }}
-    .badge {{ font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 9999px; }}
-    .badge.green {{
-      background: var(--md-ext-success-container);
-      color: var(--md-ext-on-success-container);
-      border: 1px solid color-mix(in srgb, var(--md-ext-success) 40%, transparent);
-    }}
-    .badge.red {{
-      background: var(--md-sys-color-error-container);
-      color: var(--md-sys-color-on-error-container);
-      border: 1px solid color-mix(in srgb, var(--md-sys-color-error) 40%, transparent);
-    }}
-    blockquote {{
-      margin: 0; padding: 6px 12px; border-left: 3px solid var(--md-sys-color-outline-variant);
-      color: var(--md-sys-color-on-surface-variant); font-size: 13px; font-style: italic;
-    }}
+    .due {{ font-size: 11.5px; font-weight: 500; color: var(--muted-foreground); }}
+    .badge.green {{ background: var(--success-bg); color: var(--success-fg); border-color: var(--success-border); }}
+    .badge.red {{ background: var(--destructive-bg); color: var(--destructive-fg); border-color: var(--destructive-border); }}
+    blockquote {{ margin: 0; color: var(--muted-foreground); font-size: 12.5px; }}
     .action-btn {{
-      display: inline-flex; justify-content: center; align-items: center;
-      text-decoration: none; min-height: 40px;
-      background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary);
-      font-weight: 600; font-size: 13px;
-      padding: 0 18px; border-radius: 9999px;
-      transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1), border-radius 160ms cubic-bezier(0.2, 0, 0, 1);
+      justify-self: start;
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 30px; padding: 0 12px; border-radius: var(--radius);
+      background: var(--primary); color: var(--primary-foreground);
+      text-decoration: none; font-size: 12px; font-weight: 500;
+      border: 1px solid transparent;
+      box-shadow: 0 1px 2px rgba(9, 9, 11, 0.05);
+      transition: background-color 150ms ease;
     }}
-    .action-btn:hover {{
-      background: color-mix(in srgb, var(--md-sys-color-on-primary) 10%, var(--md-sys-color-primary));
+    .action-btn:hover {{ background: var(--primary-hover); }}
+    .action-btn.secondary {{ background: var(--background); color: var(--foreground); border-color: var(--border); }}
+    .action-btn.secondary:hover {{ background: var(--muted); }}
+    .receipt-link {{
+      justify-self: start; display: inline-flex; align-items: center; gap: 4px;
+      color: var(--foreground); font-size: 12px; font-weight: 500; text-decoration: none;
     }}
-    .action-btn:active {{ border-radius: 12px; }}
-    .action-btn.secondary {{
-      background: var(--md-sys-color-secondary-container);
-      color: var(--md-sys-color-on-secondary-container);
-      border: 1px solid var(--md-sys-color-outline-variant);
-    }}
-    .action-btn.secondary:hover {{
-      background: var(--md-sys-color-primary-container);
-      color: var(--md-sys-color-on-primary-container);
-    }}
-    .receipt-link {{ color: var(--ctp-blue); font-size: 13px; font-weight: 500; text-decoration: none; }}
-    .receipt-link:hover {{ text-decoration: underline; }}
-    .clash-note {{ color: var(--md-sys-color-on-error-container); font-size: 14px; font-weight: 600; }}
-    .ok-note {{ color: var(--md-ext-on-success-container); font-size: 14px; font-weight: 600; }}
-    .empty {{ color: var(--md-sys-color-on-surface-variant); font-size: 14px; margin: 0; }}
-    footer {{ color: var(--md-sys-color-on-surface-variant); font-size: 12px; padding: 0 6px; }}
-    footer code {{
-      font-family: "JetBrains Mono", ui-monospace, monospace;
-      background: var(--md-sys-color-surface-container);
-      padding: 2px 8px; border-radius: 9999px;
-      border: 1px solid var(--md-sys-color-outline-variant);
-    }}
+    .receipt-link:hover {{ text-decoration: underline; text-underline-offset: 3px; }}
+    .clash-note {{ color: var(--destructive-fg); font-size: 13px; font-weight: 600; }}
+    .ok-note {{ color: var(--success-fg); font-size: 13px; font-weight: 600; }}
+    .empty {{ color: var(--muted-foreground); font-size: 12.5px; margin: 0; }}
+    footer {{ color: var(--muted-foreground); font-size: 11.5px; padding: 12px 14px 24px; border-top: 1px solid var(--border); }}
+    footer code {{ font-family: "Geist Mono", ui-monospace, monospace; background: var(--muted); padding: 2px 6px; border-radius: 6px; }}
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
-      <div>
+      <div style="min-width:0">
         <div class="kicker">PSSST · {title} · {date_str}</div>
         <h1>Who owes what</h1>
       </div>
-      <a class="back" href="/">← Back to live call</a>
+      <a class="back" href="/"><i data-lucide="arrow-left"></i>Back</a>
     </header>
 
     <div class="columns">
@@ -738,6 +582,7 @@ def _render_recap_html(recap_id: str, data: dict[str, Any]) -> str:
 
     <footer>Link ID: <code>/recap/{esc(recap_id)}</code> · Generated from live call flags and promises.</footer>
   </div>
+  <script>window.lucide && lucide.createIcons({{ icons: lucide.icons, attrs: {{ class: "icon", "aria-hidden": "true" }} }});</script>
 </body>
 </html>"""
 

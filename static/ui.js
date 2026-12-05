@@ -54,14 +54,18 @@
   const endCallBtn = document.getElementById("endCallBtn");
   const recapStatusEl = document.getElementById("recapStatus");
 
+  const Icons = window.PssstIcons || { icon: () => "", setLabel: (el, _n, l) => { if (el) el.textContent = l; } };
+  const icon = (name, size) => Icons.icon(name, size);
+
   function refreshFactsStatus(extraNote) {
     if (!factsStatusEl) return;
     const note = extraNote !== undefined ? extraNote : factsSourceNote;
     const busyCount = (state.calendar && Array.isArray(state.calendar.busy)) ? state.calendar.busy.length : 0;
     const calText = `${busyCount} busy blocks from ${calendarLabel}`;
-    factsStatusEl.textContent = note
+    const text = note
       ? `${state.facts.length} facts ready · ${note} · ${calText}`
       : `${state.facts.length} facts ready · ${calText}`;
+    factsStatusEl.innerHTML = icon("circle-check", 14) + `<span>${escapeHtml(text)}</span>`;
   }
 
   function renderMeetings() {
@@ -78,8 +82,9 @@
       btn.setAttribute("role", "button");
       btn.setAttribute("tabindex", "0");
       btn.className = "meeting-item" + (activeMeeting && m.id === activeMeeting.id ? " active" : "");
-      const attachBadge = m.hasAttachments ? " 📎" : "";
+      const attachBadge = m.hasAttachments ? icon("paperclip") : "";
       btn.innerHTML = `
+        <span class="meeting-icon">${icon("calendar")}</span>
         <div class="meeting-top">
           <strong>${escapeHtml(m.title)}${attachBadge}</strong>
           <span class="meeting-time">${escapeHtml(m.time)}</span>
@@ -90,7 +95,7 @@
         const pickBtn = document.createElement("button");
         pickBtn.type = "button";
         pickBtn.className = "meeting-drive-btn";
-        pickBtn.textContent = m.hasAttachments ? "📎 Pick from Drive" : "Pick from Drive";
+        Icons.setLabel(pickBtn, m.hasAttachments ? "paperclip" : "folder-open", "Pick from Drive");
         pickBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
           activeMeeting = m;
@@ -131,7 +136,7 @@
   function paintMute() {
     if (!muteBtn) return;
     muteBtn.setAttribute("aria-pressed", String(state.muted));
-    muteBtn.textContent = state.muted ? "🔇 Muted (cards only)" : "🔊 Whisper on";
+    Icons.setLabel(muteBtn, state.muted ? "volume-x" : "volume-2", state.muted ? "Muted (cards only)" : "Whisper on");
     muteBtn.classList.toggle("muted-on", state.muted);
     window.dispatchEvent(new CustomEvent("pssst:mute-change", { detail: { muted: state.muted } }));
   }
@@ -145,61 +150,114 @@
   }
 
   function levelBadgeLabel(level) {
-    if (level === "stop") return "🔴 Stop";
-    if (level === "check") return "🟠 Check";
-    if (level === "corrected") return "🟢 Corrected";
-    return "⚪ Note";
+    if (level === "stop") return icon("octagon-alert") + "Stop";
+    if (level === "check") return icon("triangle-alert") + "Check";
+    if (level === "corrected") return icon("circle-check") + "Corrected";
+    return icon("notebook-pen") + "Note";
+  }
+
+  const promisesContainerEl = document.getElementById("promisesList");
+  const flagsCountEl = document.getElementById("flagsCount");
+  const promisesCountEl = document.getElementById("promisesCount");
+
+  function setCount(el, n) {
+    if (!el) return;
+    el.dataset.n = String(n);
+    el.textContent = n ? String(n) : "";
+  }
+
+  function buildCard(card) {
+    const el = document.createElement("article");
+    const silenced = Boolean(state.silenced[card.key]);
+    el.className = `flag-card lvl-${card.level}` + (silenced ? " silenced" : "");
+    el.dataset.key = card.key;
+
+    const receiptLink = card.page
+      ? `<a class="receipt-link" href="/demo/deck.html" target="_blank" rel="noopener">${icon("file-text")}Page ${escapeHtml(card.page)}</a>`
+      : "";
+
+    el.innerHTML = `
+      <div class="flag-top">
+        <span class="flag-badge">${levelBadgeLabel(card.level)}</span>
+        <span class="flag-source">${escapeHtml(card.source || "Your deck")}</span>
+        ${receiptLink}
+        <button type="button" class="thumb-btn" title="Silence this for the rest of the meeting" aria-label="Silence this">${icon("bell-off")}</button>
+      </div>
+      <div class="flag-headline">${escapeHtml(card.headline || "")}</div>
+      ${card.quote ? `<div class="flag-quote">"${escapeHtml(card.quote)}"</div>` : ""}
+    `;
+
+    el.querySelector(".thumb-btn").addEventListener("click", () => {
+      state.silenced[card.key] = true;
+      renderCards();
+    });
+    return el;
+  }
+
+  function fillList(container, items, emptyIcon, emptyText) {
+    if (!container) return;
+    container.innerHTML = "";
+    if (!items.length) {
+      container.innerHTML = `<div class="empty">${icon(emptyIcon)}<span>${emptyText}</span></div>`;
+      return;
+    }
+    items.forEach((card) => container.appendChild(buildCard(card)));
   }
 
   function renderCards() {
-    if (!cardsContainerEl) return;
-    const items = Array.from(cardsMap.values());
-    if (!items.length) {
-      cardsContainerEl.innerHTML =
-        '<div class="empty">Silent right now. Cards appear only when a number contradicts your deck, an agreed time clashes, or someone makes a commitment.</div>';
-      return;
-    }
-
     // Pin red Stop cards to the top, then newest first
     const priority = { stop: 0, check: 1, corrected: 2, note: 3 };
-    items.sort((a, b) => {
+    const items = Array.from(cardsMap.values()).sort((a, b) => {
       const pa = priority[a.level] ?? 9;
       const pb = priority[b.level] ?? 9;
       if (pa !== pb) return pa - pb;
       return (b._ts || 0) - (a._ts || 0);
     });
+    const flags = items.filter((c) => c.level !== "note");
+    const promises = items.filter((c) => c.level === "note");
 
-    cardsContainerEl.innerHTML = "";
-    items.forEach((card) => {
-      const el = document.createElement("article");
-      const silenced = Boolean(state.silenced[card.key]);
-      el.className = `flag-card lvl-${card.level}` + (silenced ? " silenced" : "");
-      el.dataset.key = card.key;
+    fillList(
+      cardsContainerEl,
+      flags,
+      "shield-check",
+      "Silent right now. A flag appears only when a number contradicts your deck or an agreed time clashes."
+    );
+    fillList(
+      promisesContainerEl,
+      promises,
+      "notebook-pen",
+      "No promises yet. Commitments like \"I'll send it by Tuesday\" land here."
+    );
 
-      const receiptLink = card.page
-        ? `<a class="receipt-link" href="/demo/deck.html" target="_blank" rel="noopener">Page ${escapeHtml(card.page)}</a>`
-        : "";
-
-      el.innerHTML = `
-        <div class="flag-top">
-          <span class="flag-badge">${levelBadgeLabel(card.level)}</span>
-          <span class="flag-source">${escapeHtml(card.source || "Your deck")}</span>
-          ${receiptLink}
-          <button type="button" class="thumb-btn" title="Silence this metric for the rest of the meeting" aria-label="Silence this metric">👎</button>
-        </div>
-        <div class="flag-headline">${escapeHtml(card.headline || "")}</div>
-        ${card.quote ? `<div class="flag-quote">"${escapeHtml(card.quote)}"</div>` : ""}
-      `;
-
-      const thumbBtn = el.querySelector(".thumb-btn");
-      thumbBtn.addEventListener("click", () => {
-        state.silenced[card.key] = true;
-        renderCards();
-      });
-
-      cardsContainerEl.appendChild(el);
-    });
+    const activeFlags = flags.filter((c) => !state.silenced[c.key] && c.level !== "corrected").length;
+    setCount(flagsCountEl, activeFlags);
+    setCount(promisesCountEl, promises.length);
   }
+
+  // Tabs (shadcn-style, keyboard accessible)
+  const tabBtns = Array.from(document.querySelectorAll('[role="tab"]'));
+  function selectTab(btn, focus) {
+    tabBtns.forEach((t) => {
+      const on = t === btn;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute("aria-controls"));
+      if (panel) panel.hidden = !on;
+    });
+    if (focus) btn.focus();
+  }
+  tabBtns.forEach((btn, i) => {
+    btn.addEventListener("click", () => selectTab(btn, false));
+    btn.addEventListener("keydown", (ev) => {
+      let next = null;
+      if (ev.key === "ArrowRight") next = tabBtns[(i + 1) % tabBtns.length];
+      else if (ev.key === "ArrowLeft") next = tabBtns[(i - 1 + tabBtns.length) % tabBtns.length];
+      if (next) {
+        ev.preventDefault();
+        selectTab(next, true);
+      }
+    });
+  });
 
   function handleDecision(decision, toolCall) {
     if (!decision || decision.level === "none" || !decision.card) return decision;
