@@ -1,0 +1,22 @@
+{
+  "title": "Investor update call",
+  "date": "2026-12-09",
+  "about": "'you' is the founder; 'them' is the investor.",
+  "lines": [
+    {"speaker": "them", "text": "Thanks for the update deck. Walk me through the numbers.", "expect": []},
+    {"speaker": "you", "text": "Net revenue retention is 118 percent.", "expect": ["number"], "why": "Deck p.2: 108%"},
+    {"speaker": "them", "text": "Gross margin 71 percent, nice.", "expect": [], "why": "Matches deck p.2"},
+    {"speaker": "you", "text": "Headcount is 46, 19 of them in engineering.", "expect": [], "why": "Matches deck p.2 and p.7"},
+    {"speaker": "them", "text": "And what's the churn target for Q4?", "expect": []},
+    {"speaker": "you", "text": "We're aiming for 5 percent churn in Q4.", "expect": [], "why": "Matches the Q4 target on deck p.8"},
+    {"speaker": "them", "text": "Average deal size is about 15k?", "expect": [], "why": "Hedged, and close to 15,400"},
+    {"speaker": "you", "text": "Average deal size is 18,400 now.", "expect": ["number"], "why": "Deck p.3: S$15,400"},
+    {"speaker": "them", "text": "Let's do a follow-up Thursday the 17th, 3:30pm?", "expect": [], "why": "A proposal"},
+    {"speaker": "you", "text": "Sure, Thursday the 17th at 3:30 works.", "expect": ["clash"], "why": "Overlaps board prep 3-4pm"},
+    {"speaker": "them", "text": "I'll intro you to two logistics founders this week.", "expect": ["promise"], "why": "Their promise, due by Fri 11 Dec"},
+    {"speaker": "you", "text": "Thanks, I'll send you the Q3 numbers in a one-pager by Monday.", "expect": ["promise"], "why": "Your promise, due Mon 14 Dec"},
+    {"speaker": "them", "text": "Also, Friday the 18th, 10am for coffee?", "expect": [], "why": "A proposal"},
+    {"speaker": "you", "text": "Ok, Friday the 18th, 10am.", "expect": [], "why": "Agreed and free"},
+    {"speaker": "you", "text": "Data residency in Singapore goes live on 30 April.", "expect": [], "why": "Matches deck p.7"}
+  ]
+}

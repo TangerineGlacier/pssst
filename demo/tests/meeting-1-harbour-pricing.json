@@ -1,0 +1,24 @@
+{
+  "title": "Harbour Logistics pricing sync",
+  "date": "2026-12-07",
+  "about": "'you' is the Lumen Desk account manager; 'them' is Wei Ling's team at Harbour Logistics. 'expect' lists the flags a line should raise; empty means stay silent. 'why' explains near misses.",
+  "lines": [
+    {"speaker": "them", "text": "Hi, thanks for making time. Can we go through the renewal?", "expect": []},
+    {"speaker": "you", "text": "Sure. So you're on Enterprise, 240 seats, renewal is end of January.", "expect": [], "why": "Seats and renewal date match the deck"},
+    {"speaker": "them", "text": "Ya, and our discount now is 15 percent right?", "expect": ["number"], "why": "Deck p.6: current discount is 12%"},
+    {"speaker": "you", "text": "Actually I think it's around 12, let me check.", "expect": [], "why": "Hedged, and correct anyway"},
+    {"speaker": "them", "text": "Your churn is quite high also, I saw Q3 was like 6 percent.", "expect": [], "why": "Hedged, and within 0.5 points of 6.2%"},
+    {"speaker": "you", "text": "Q3 churn was 4 percent, it's quite stable already.", "expect": ["number"], "why": "Deck p.4 chart: Q3 churn 6.2%"},
+    {"speaker": "them", "text": "Ok. Can we meet again on Tuesday 2pm to go through the contract?", "expect": [], "why": "A proposal, not agreed"},
+    {"speaker": "you", "text": "Tuesday 2pm cannot, I'm at a workshop.", "expect": [], "why": "Time rejected, so no clash"},
+    {"speaker": "them", "text": "Then Friday 3pm?", "expect": [], "why": "A proposal, not agreed yet"},
+    {"speaker": "you", "text": "Ok, Friday 3pm, I'll send the invite.", "expect": ["clash", "promise"], "why": "Fri 11 Dec 3pm overlaps travel + flight SQ318; sending the invite is a promise"},
+    {"speaker": "them", "text": "And the new price from February, Enterprise is going to 41?", "expect": [], "why": "Matches deck p.5"},
+    {"speaker": "you", "text": "Yes, 41 per seat. The increase is 8 percent.", "expect": [], "why": "Matches deck p.5"},
+    {"speaker": "them", "text": "When is AI Assist launching?", "expect": []},
+    {"speaker": "you", "text": "AI Assist launches 15 January.", "expect": [], "why": "Matches deck p.7"},
+    {"speaker": "them", "text": "Ok I'll check with my CFO and get back to you by Thursday.", "expect": ["promise"], "why": "Their promise, due Thu 10 Dec"},
+    {"speaker": "you", "text": "Great. I'll send the pricing to Wei Ling by Wednesday.", "expect": ["promise"], "why": "Your promise, due Wed 9 Dec"},
+    {"speaker": "them", "text": "Maybe we can also look at WhatsApp next year.", "expect": [], "why": "Vague idea, not a promise"}
+  ]
+}

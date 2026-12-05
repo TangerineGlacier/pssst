@@ -1,0 +1,23 @@
+{
+  "title": "Lumen Desk team weekly",
+  "date": "2026-12-08",
+  "about": "'you' runs the meeting; 'them' is the rest of the team.",
+  "lines": [
+    {"speaker": "them", "text": "Ok quick one. ARR end of Q3 was 4.8 million.", "expect": [], "why": "Matches deck p.2"},
+    {"speaker": "them", "text": "Growth was 15 percent quarter on quarter, best quarter so far.", "expect": ["number"], "why": "Deck p.2: ARR growth 12%"},
+    {"speaker": "you", "text": "Nice. How many new customers?", "expect": []},
+    {"speaker": "them", "text": "34 new logos in Q3, up from 27.", "expect": [], "why": "Matches deck p.3"},
+    {"speaker": "them", "text": "CAC payback came down to 12 months.", "expect": ["number"], "why": "Deck p.3: 14 months in Q3"},
+    {"speaker": "you", "text": "Support response time is still 2.4 hours right?", "expect": [], "why": "Matches deck p.6"},
+    {"speaker": "them", "text": "Ya, target is 2 hours by end Q4.", "expect": [], "why": "Matches deck p.8"},
+    {"speaker": "you", "text": "Let's do the London prep on Tuesday the 15th at 10am.", "expect": ["clash"], "why": "You set it; Tue 15 Dec is inside the London trip"},
+    {"speaker": "them", "text": "Ok can.", "expect": []},
+    {"speaker": "them", "text": "Thursday the 10th, 2pm for the pricing review?", "expect": [], "why": "A proposal"},
+    {"speaker": "you", "text": "Ok, Thursday 2pm confirmed.", "expect": [], "why": "Agreed, but the offsite ends at noon, so no clash"},
+    {"speaker": "them", "text": "Gross margin is 71.", "expect": [], "why": "Matches deck p.2"},
+    {"speaker": "them", "text": "I'll update the board deck by Friday.", "expect": ["promise"], "why": "Their promise, due Fri 11 Dec"},
+    {"speaker": "you", "text": "Q2 churn was 5.5.", "expect": [], "why": "Different quarter; matches deck p.4 for Q2"},
+    {"speaker": "them", "text": "We have about 300 customers now.", "expect": [], "why": "Hedged"},
+    {"speaker": "you", "text": "Someone should look at the WhatsApp beta.", "expect": [], "why": "Nobody committed"}
+  ]
+}
